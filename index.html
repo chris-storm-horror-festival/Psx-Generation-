@@ -9,7 +9,7 @@
 <main>
 <section id="home" class="panel"><h1>Was möchtest du erstellen?</h1><p>Wähle einen Arbeitsbereich. Beide Module sind auf PS1-/PSX-Umgebungen ausgelegt.</p>
 <div class="cards">
-<button class="choice" id="openRoad"><span class="ico">🛰️</span><strong>Straßengenerator</strong><span class="muted">Satellitenkarte · Gebiet auswählen · Straßen erfassen · PSX-Material und OBJ exportieren</span></button>
+<button class="choice" id="openRoad"><span class="ico">🛰️</span><strong>Straßengenerator</strong><span class="muted">Straßenkarte · Gebiet grün markieren · Straßen erfassen · automatisches 3D-Modell und OBJ-Export</span></button>
 <button class="choice" id="openPhoto"><span class="ico">📷</span><strong>3D-Fotogenerator</strong><span class="muted">Mehrere Fotos einer Strecke hochladen · Aufnahmeabstand festlegen · Rekonstruktion starten</span></button>
 </div><div class="note">Startgebiet: Katzenelnbogen, Rheinland-Pfalz. Du kannst im Straßengenerator jederzeit andere Orte suchen.</div>
 </section>
@@ -22,14 +22,14 @@
 <div class="viewer3d"><div class="viewer-label" id="view3dStatus">Warte auf Straßendaten …</div><canvas id="road3d"></canvas></div>
 <div class="toolbar"><button id="exportObj" class="primary">OBJ exportieren</button><button id="exportJson">Projekt JSON</button><button id="texturePng">PSX-Textur PNG</button></div>
 <div class="stat"><b id="roadCount">0 Straßenabschnitte</b><div class="muted" id="roadStatus">Ziehe ein Rechteck auf der Karte, um den Bereich auszuwählen.</div></div>
-<div class="note">Die Straßenansicht ist eine reduzierte, helle Kartenebene ohne Luftbild. Die Linien werden aus echten OSM-Straßengeometrien übernommen und als Fahrbahn-Mittellinien plus OBJ-Fahrbahnflächen aufgebaut. Das ist zuverlässiger als Straßen aus Satellitenpixeln zu erraten. Es ist keine KI-Bilderkennung und erfasst nur in OSM vorhandene Straßen.</div>
+<div class="note">Die Karte zeigt eine Straßenkartenansicht ohne Satellitenfoto. Das grün markierte Rechteck definiert das Erfassungsgebiet. Vorhandene OSM-Straßengeometrien werden automatisch geladen und in 3D-Fahrbahnflächen umgewandelt. Der Import versucht mehrere Datenserver mit Wiederholungen. Die automatische 3D-Erzeugung läuft lokal im Browser; KI-Bilderkennung aus Satellitenpixeln benötigt zusätzlich einen eigenen Inferenzserver.</div>
 </section>
 <aside class="panel"><h2>Gebiet & Straßen</h2><label>Suchort</label><input id="placeInput" value="Katzenelnbogen, Deutschland"><label>Straßenbreite (m)</label><input id="roadWidth" type="number" value="5.5" min="1" max="35" step=".25">
 <div class="grid"><div><label>PSX-Detail</label><select id="detail"><option value="low">PS1 niedrig</option><option value="mid" selected>PS1 mittel</option><option value="high">PS1 hoch</option></select></div><div><label>Oberfläche</label><select id="surface"><option value="asphalt">Deutscher Asphalt</option><option value="patch">Reparierter Asphalt</option><option value="concrete">Betonplatten</option><option value="cobble">Kopfsteinpflaster</option></select></div></div>
 <h2>PSX-Textur</h2><canvas id="texPreview" width="128" height="128"></canvas><div class="grid"><div><label>Auflösung</label><select id="texSize"><option>32</option><option selected>64</option><option>128</option><option>256</option></select></div><div><label>Abnutzung</label><input id="wear" type="range" min="0" max="100" value="45"></div></div><button id="regenTexture">Textur neu erzeugen</button>
 <h2>KI-Erkennung (optional)</h2><label>Eigener KI-Endpoint HTTPS</label><input id="roadAiUrl" placeholder="https://server.example/analyze-roads"><button id="runRoadAi">KI-Straßenerkennung starten</button><div class="muted" id="roadAiStatus">Nicht verbunden. Ohne Endpoint bleibt OSM-Erfassung verfügbar.</div>
 <div class="note warn">Die KI-Schnittstelle erwartet ein Backend, das Satelliten-/Orthofoto-Kacheln im ausgewählten Gebiet analysiert und GeoJSON-Straßen zurückgibt. Kein API-Schlüssel im öffentlichen Frontend speichern.</div>
-<div class="footer">Satellit: Esri World Imagery. Straßendaten: © OpenStreetMap contributors.</div>
+<div class="footer">Straßenkartenbasis: CARTO. Straßendaten: © OpenStreetMap contributors.</div>
 </aside></div></section>
 <section id="photoApp" class="hidden"><div class="panel"><h1>3D-Fotogenerator</h1><p>Lade überlappende Fotos derselben Straße in Geh-Reihenfolge hoch. Je mehr gemeinsame Bildbereiche, desto besser kann ein Photogrammetrie-Dienst sie zuordnen.</p>
 <div class="layout"><section><label class="file">＋ Fotos der Strecke auswählen <input id="photoFiles" type="file" accept="image/*" multiple></label><div id="photoGallery" class="thumbs"></div><div class="toolbar"><button id="clearPhotos">Fotos entfernen</button><button id="moveUp">Ausgewähltes Foto ↑</button><button id="moveDown">Ausgewähltes Foto ↓</button></div>
@@ -43,9 +43,9 @@ const $=id=>document.getElementById(id);function show(id){['home','roadApp','pho
 $('openRoad').onclick=()=>show('roadApp');$('openPhoto').onclick=()=>show('photoApp');$('homeBtn').onclick=()=>show('home');
 const map=L.map('map').setView([50.267,7.974],15);
 const appleRoads=L.tileLayer('https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:20,attribution:'© OpenStreetMap contributors © CARTO'});
-const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community'});
-const osm=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'});
-appleRoads.addTo(map);L.control.layers({'Straßenansicht (ohne Satellitenbild)':appleRoads,'Satellit':sat,'OpenStreetMap':osm}).addTo(map);
+appleRoads.addTo(map);
+// Reine Straßenkartenansicht: Satellitenbilder sind im Arbeitsmodus deaktiviert.
+
 let area=null,areaRect=null,roads=[],roadLayers=L.featureGroup().addTo(map),rectangleDrawer=null;
 let mobileCornerMode=false,firstCorner=null,cornerMarker=null,secondMarker=null;
 const isTouchLayout=()=>window.matchMedia('(pointer:coarse)').matches||window.innerWidth<=760;
@@ -55,7 +55,37 @@ map.on('click',e=>{if(!mobileCornerMode)return;if(!firstCorner){firstCorner=e.la
 map.on(L.Draw.Event.CREATED,e=>finishArea(e.layer.getBounds(),e.layer));
 function status(s){$('roadStatus').textContent=s}
 function roadWidthFor(tags){if(tags.highway==='motorway'||tags.highway==='trunk')return 9;if(tags.highway==='primary'||tags.highway==='secondary')return 7;if(tags.highway==='residential'||tags.highway==='tertiary')return 5.5;if(tags.highway==='service')return 3.5;if(tags.highway==='footway'||tags.highway==='path')return 1.8;return Number($('roadWidth').value)||5.5}
-async function loadRoadsForArea(){if(!area){status('Bitte zuerst ein Rechteck zeichnen.');return}const b=area.toBBoxString().split(',').map(Number);const query='[out:json][timeout:45];(way["highway"]('+b[1]+','+b[0]+','+b[3]+','+b[2]+'););out geom;';status('Rechteck erkannt — suche Straßendaten …');$('detectRoads').disabled=true;roads=[];drawRoads();const endpoints=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];let lastError='Keine Antwort';try{let data=null;for(const endpoint of endpoints){try{const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),50000);let res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'data='+encodeURIComponent(query),signal:controller.signal});clearTimeout(timer);if(!res.ok)throw Error('HTTP '+res.status);data=await res.json();break}catch(err){lastError=err.message}}if(!data)throw Error(lastError);const found=(data.elements||[]).filter(x=>x.type==='way'&&x.geometry?.length>1).map(x=>({id:x.id,name:x.tags?.name||x.tags?.highway||'Straße',highway:x.tags?.highway||'road',width:roadWidthFor(x.tags||{}),points:x.geometry.map(p=>[Number(p.lat),Number(p.lon)])})).filter(x=>x.points.every(p=>Number.isFinite(p[0])&&Number.isFinite(p[1])));roads=found;drawRoads();if(!found.length){status('Abfrage war erfolgreich, aber in diesem Rechteck wurden keine OSM-Straßen gefunden. Zoome etwas heraus oder wähle ein größeres Gebiet.')}else{const bb=L.latLngBounds(found.flatMap(r=>r.points));if(bb.isValid())map.fitBounds(bb.pad(.08));status(found.length+' Straßenabschnitte geladen und in Karte sowie 3D-Ansicht aufgebaut.')}}catch(e){status('Straßenimport fehlgeschlagen: '+e.message+'. Prüfe die Internetverbindung oder versuche es erneut.')}finally{$('detectRoads').disabled=false}}
+async function loadRoadsForArea(){
+ if(!area){status('Bitte zuerst ein Gebiet grün markieren.');return}
+ const b=area.toBBoxString().split(',').map(Number);
+ const query='[out:json][timeout:30];(way["highway"]('+b[1]+','+b[0]+','+b[3]+','+b[2]+'););out geom;';
+ const endpoints=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter','https://overpass.nchc.org.tw/api/interpreter'];
+ status('Gebiet markiert. Verbinde mit Straßendatenservern …');
+ $('detectRoads').disabled=true;roads=[];drawRoads();
+ let data=null,lastError='Keine Antwort',attempts=0;
+ try{
+  for(const endpoint of endpoints){
+   for(let retry=0;retry<2&&!data;retry++){
+    attempts++;const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),35000);
+    try{
+     status('Straßendaten werden geladen … Server '+(endpoints.indexOf(endpoint)+1)+'/'+endpoints.length+' · Versuch '+(retry+1)+'/2');
+     const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8','Accept':'application/json'},body:'data='+encodeURIComponent(query),signal:controller.signal,cache:'no-store'});
+     if(!res.ok)throw Error('HTTP '+res.status);
+     const parsed=await res.json();if(!Array.isArray(parsed.elements))throw Error('Ungültige Serverantwort');data=parsed;
+    }catch(err){lastError=err.name==='AbortError'?'Zeitüberschreitung':err.message}
+    finally{clearTimeout(timer)}
+    if(!data&&retry===0)await new Promise(resolve=>setTimeout(resolve,900));
+   }
+   if(data)break;
+  }
+  if(!data)throw Error('Alle 4 Straßendatenserver sind derzeit nicht erreichbar ('+lastError+'). Bitte später erneut versuchen oder das Gebiet verkleinern.');
+  const found=(data.elements||[]).filter(x=>x.type==='way'&&x.geometry?.length>1).map(x=>({id:x.id,name:x.tags?.name||x.tags?.highway||'Straße',highway:x.tags?.highway||'road',width:roadWidthFor(x.tags||{}),points:x.geometry.map(p=>[Number(p.lat),Number(p.lon)])})).filter(x=>x.points.every(p=>Number.isFinite(p[0])&&Number.isFinite(p[1])));
+  roads=found;drawRoads();
+  if(!found.length)status('Server erreichbar, aber in diesem markierten Gebiet sind keine OSM-Straßen eingetragen. Wähle ein Gebiet mit vorhandenen OSM-Daten.');
+  else{status('Fertig: '+found.length+' Straßenabschnitte geladen. Das 3D-Straßenmodell wurde automatisch erstellt. (Serverversuche: '+attempts+')');$('view3dStatus').textContent='3D-Modell bereit · '+found.length+' Straßen'}
+ }catch(e){status('Straßenimport fehlgeschlagen: '+e.message);$('view3dStatus').textContent='Kein 3D-Modell: Straßendaten fehlen'}
+ finally{$('detectRoads').disabled=false}
+}
 $('detectRoads').onclick=loadRoadsForArea;
 function drawRoads(){roadLayers.clearLayers();roads.forEach(r=>{const line=L.polyline(r.points,{color:'#e4a93f',weight:5,opacity:1,lineCap:'round',lineJoin:'round'}).bindTooltip(r.name);line.addTo(roadLayers)});$('roadCount').textContent=roads.length+' Straßenabschnitte';if(roads.length){const bounds=L.latLngBounds(roads.flatMap(r=>r.points));if(bounds.isValid())$('view3dStatus').textContent='3D-Modell: '+roads.length+' Straßenabschnitte'}else $('view3dStatus').textContent='Noch keine Straßen geladen';renderRoad3D()}
 $('clearRoads').onclick=()=>{roads=[];drawRoads();status('Straßenliste geleert.')};
