@@ -29,7 +29,7 @@
 <h2>PSX-Textur</h2><canvas id="texPreview" width="128" height="128"></canvas><div class="grid"><div><label>Auflösung</label><select id="texSize"><option>32</option><option selected>64</option><option>128</option><option>256</option></select></div><div><label>Abnutzung</label><input id="wear" type="range" min="0" max="100" value="45"></div></div><button id="regenTexture">Textur neu erzeugen</button>
 <h2>KI-Erkennung (optional)</h2><label>Eigener KI-Endpoint HTTPS</label><input id="roadAiUrl" placeholder="https://server.example/analyze-roads"><button id="runRoadAi">KI-Straßenerkennung starten</button><div class="muted" id="roadAiStatus">Nicht verbunden. Ohne Endpoint bleibt OSM-Erfassung verfügbar.</div>
 <div class="note warn">Die KI-Schnittstelle erwartet ein Backend, das Satelliten-/Orthofoto-Kacheln im ausgewählten Gebiet analysiert und GeoJSON-Straßen zurückgibt. Kein API-Schlüssel im öffentlichen Frontend speichern.</div>
-<div class="footer">Straßenkartenbasis: CARTO. Straßendaten: © OpenStreetMap contributors.</div>
+<div class="footer">Kartendarstellung: OpenStreetMap. Straßendaten: © OpenStreetMap contributors.</div>
 </aside></div></section>
 <section id="photoApp" class="hidden"><div class="panel"><h1>3D-Fotogenerator</h1><p>Lade überlappende Fotos derselben Straße in Geh-Reihenfolge hoch. Je mehr gemeinsame Bildbereiche, desto besser kann ein Photogrammetrie-Dienst sie zuordnen.</p>
 <div class="layout"><section><label class="file">＋ Fotos der Strecke auswählen <input id="photoFiles" type="file" accept="image/*" multiple></label><div id="photoGallery" class="thumbs"></div><div class="toolbar"><button id="clearPhotos">Fotos entfernen</button><button id="moveUp">Ausgewähltes Foto ↑</button><button id="moveDown">Ausgewähltes Foto ↓</button></div>
@@ -42,7 +42,7 @@
 const $=id=>document.getElementById(id);function show(id){['home','roadApp','photoApp'].forEach(x=>$(x).classList.toggle('hidden',x!==id));if(id==='roadApp'&&map)setTimeout(()=>{map.invalidateSize();resizeRoad3D()},180)}
 $('openRoad').onclick=()=>show('roadApp');$('openPhoto').onclick=()=>show('photoApp');$('homeBtn').onclick=()=>show('home');
 const map=L.map('map').setView([50.267,7.974],15);
-const appleRoads=L.tileLayer('https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:20,attribution:'© OpenStreetMap contributors © CARTO'});
+const appleRoads=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{subdomains:'abc',maxZoom:19,attribution:'© OpenStreetMap contributors',crossOrigin:true});
 appleRoads.addTo(map);
 // Reine Straßenkartenansicht: Satellitenbilder sind im Arbeitsmodus deaktiviert.
 
