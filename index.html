@@ -88,8 +88,45 @@ async function loadRoadsForArea(){
    }
    if(data)break;
   }
-  if(!data)throw Error('Alle 4 Straßendatenserver sind derzeit nicht erreichbar ('+lastError+'). Bitte später erneut versuchen oder das Gebiet verkleinern.');
-  const found=(data.elements||[]).filter(x=>x.type==='way'&&x.geometry?.length>1).map(x=>({id:x.id,name:x.tags?.name||x.tags?.highway||'Straße',highway:x.tags?.highway||'road',width:roadWidthFor(x.tags||{}),points:x.geometry.map(p=>[Number(p.lat),Number(p.lon)])})).filter(x=>x.points.every(p=>Number.isFinite(p[0])&&Number.isFinite(p[1])));
+  let found=[];
+  if(data){
+   found=(data.elements||[]).filter(x=>x.type==='way'&&x.geometry?.length>1).map(x=>({id:x.id,name:x.tags?.name||x.tags?.highway||'Straße',highway:x.tags?.highway||'road',width:roadWidthFor(x.tags||{}),points:x.geometry.map(p=>[Number(p.lat),Number(p.lon)])})).filter(x=>x.points.every(p=>Number.isFinite(p[0])&&Number.isFinite(p[1]))));
+  }
+  // Reliable fallback: query the official OSM API's XML map endpoint if Overpass is unavailable.
+  if(!data||!found.length){
+   status('Overpass nicht verfügbar – versuche direkten OpenStreetMap-Datenabruf …');
+   const [south,west,north,east]=[b[1],b[0],b[3],b[2]];
+   const maxSpan=.18,latSteps=Math.max(1,Math.ceil((north-south)/maxSpan)),lonSteps=Math.max(1,Math.ceil((east-west)/maxSpan));
+   const parts=[];
+   for(let yi=0;yi<latSteps;yi++)for(let xi=0;xi<lonSteps;xi++){
+    const x1=west+(east-west)*xi/lonSteps,x2=west+(east-west)*(xi+1)/lonSteps;
+    const y1=south+(north-south)*yi/latSteps,y2=south+(north-south)*(yi+1)/latSteps;
+    parts.push([x1,y1,x2,y2]);
+   }
+   if(parts.length>16)throw Error('Das Gebiet ist zu groß für den direkten OSM-Fallback. Bitte markiere einen kleineren Kartenausschnitt.');
+   const collected=new Map();
+   for(let pi=0;pi<parts.length;pi++){
+    const q=parts[pi].join(',');
+    status('OpenStreetMap-Fallback: Kartenausschnitt '+(pi+1)+'/'+parts.length+' wird geladen …');
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);
+    try{
+     const response=await fetch('https://api.openstreetmap.org/api/0.6/map?bbox='+encodeURIComponent(q),{signal:controller.signal,cache:'no-store'});
+     if(!response.ok)throw Error('OSM API HTTP '+response.status);
+     const xml=new DOMParser().parseFromString(await response.text(),'application/xml');
+     if(xml.querySelector('parsererror'))throw Error('Ungültige OSM-XML-Antwort');
+     const nodes=new Map();
+     xml.querySelectorAll('node').forEach(n=>nodes.set(n.getAttribute('id'),[Number(n.getAttribute('lat')),Number(n.getAttribute('lon'))]));
+     xml.querySelectorAll('way').forEach(w=>{
+      const tags={};w.querySelectorAll(':scope > tag').forEach(t=>tags[t.getAttribute('k')]=t.getAttribute('v'));
+      if(!tags.highway)return;
+      const pts=[...w.querySelectorAll(':scope > nd')].map(n=>nodes.get(n.getAttribute('ref'))).filter(Boolean);
+      if(pts.length>1)collected.set(w.getAttribute('id'),{id:w.getAttribute('id'),name:tags.name||tags.highway,highway:tags.highway,width:roadWidthFor(tags),points:pts});
+     });
+    }finally{clearTimeout(timer)}
+   }
+   found=[...collected.values()];
+  }
+  if(!found.length)throw Error('OpenStreetMap hat für dieses Gebiet keine Straßenwege geliefert. Vergrößere den Ausschnitt oder wähle ein Gebiet mit erfassten Straßen.');
   roads=found;drawRoads();
   if(!found.length)status('Server erreichbar, aber in diesem markierten Gebiet sind keine OSM-Straßen eingetragen. Wähle ein Gebiet mit vorhandenen OSM-Daten.');
   else{status('Fertig: '+found.length+' Straßenabschnitte generiert. 3D-Fahrbahnflächen sind bereit. (Serverversuche: '+attempts+')');$('view3dStatus').textContent='3D-Modell bereit · '+found.length+' Straßen'}
