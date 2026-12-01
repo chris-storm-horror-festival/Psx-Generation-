@@ -1,26 +1,34 @@
-# PSX Generation — World Builder
+# PSX Generation Studio v0.5
 
-A static browser-based mapping and low-poly world-layout tool for PSX-style environments.
+A static browser-based tool for building PSX-style roads and reconstructing environments from photo sequences.
 
 ## Start
-Open the GitHub Pages site. Choose the satellite or street-map layer, search for a place, then draw road centerlines and building footprints directly on the map. Set road width and building height, then export OBJ geometry, project JSON, or coordinate CSV.
+Open the GitHub Pages site and choose one of two modules:
+- **Straßengenerator:** satellite map centered on Katzenelnbogen, select a rectangular area, load road geometries from OpenStreetMap/Overpass, preview them and export OBJ/JSON. Generate a procedural low-resolution German-road-style texture as PNG.
+- **3D-Fotogenerator:** upload multiple ordered, overlapping photos, specify walk distance and camera height, then send them to a configured photogrammetry endpoint and download the returned model.
 
-## Features in v0.4
-- Satellite imagery via Esri World Imagery tiles, with visible attribution
-- OpenStreetMap street-map layer and place/address search
-- Draw roads and building footprints over the map
-- Road width/material and building height/color parameters
-- Export combined road/building geometry as OBJ
-- Export project data as JSON and coordinates as CSV
-- Import multiple local reference photos into a session gallery
-- Optional HTTPS AI endpoint integration for road/building detection suggestions
+## Road data and AI
+The built-in road import uses OpenStreetMap's Overpass API. This is a practical, immediately usable vector-data fallback; it is **not AI image recognition** and only finds roads mapped in OSM.
 
-## Important limitations
-- The satellite layer is an online map service; its availability, zoom level, licensing and terms are controlled by the provider.
-- The photo gallery only holds reference images in the current browser session. It does not reconstruct photos into 3D models.
-- The AI button is an integration point, not a built-in AI model. A separate HTTPS inference service must be deployed and configured. It should accept a JSON POST with `task`, `map_center`, `map_zoom`, `roads`, `buildings`, and `images` (image data URLs), and return `roads` and/or `buildings` arrays. Each returned feature needs a `points` array of [latitude, longitude] pairs; optional `width`, `height`, `material`, and `color` fields are supported. Review all AI suggestions before use.
-- OBJ geometry is a simplified low-poly approximation, not a photogrammetry reconstruction or a fully textured game-ready environment. The export uses local meters around the current map center.
-- A single Street View image cannot provide reliable metric depth. Real photogrammetry generally needs multiple overlapping views and a separate reconstruction pipeline.
+An optional HTTPS road-AI endpoint can be configured. It receives JSON:
+`{ task: "roads_only_from_satellite", bbox: "west,south,east,north", map_center, zoom, imagery_provider: "Esri World Imagery", return_format: "geojson" }`
+It should return `{ "features": [{ "type":"Feature", "properties":{"name":"...","width":5.5}, "geometry":{"type":"LineString","coordinates":[[lon,lat],...]}}] }` or a `roads` array with `points` as [lon,lat] pairs. The service must obtain/process imagery lawfully and return only road centerlines.
+
+## Photogrammetry endpoint
+The photo module sends a multipart/form-data POST to the configured HTTPS endpoint:
+- `images`: repeated ordered image files
+- `walk_distance_m`
+- `camera_height_m`
+- `sequence=ordered`
+- `output=glb`
+
+The endpoint should return a downloadable GLB or OBJ binary/file response. A suitable backend can use COLMAP/OpenMVG for camera pose estimation and dense reconstruction, then mesh cleanup and texture baking. The static GitHub Pages frontend does not itself run photogrammetry or host an AI model.
+
+## Exports and textures
+- OBJ road mesh in local meter coordinates around the selected area center
+- JSON project with selected bounds and road features
+- Procedural 32/64/128/256 px asphalt, patched asphalt, concrete or cobblestone-like texture as PNG
+- Texture is stylized procedural PSX material, not a photoreal scan or AI-generated texture
 
 ## Imagery and legal use
-Use only imagery you own or imagery whose license and provider terms permit the intended use. The map layer is provided with attribution to Esri and its imagery sources; OpenStreetMap data is attributed to its contributors. Do not scrape, bulk-download, or republish Google Maps/Street View imagery contrary to Google's terms. Manually uploaded reference photos remain in the browser session unless you explicitly send them to a configured AI endpoint.
+Satellite basemap: Esri World Imagery with attribution. Road vectors: © OpenStreetMap contributors. Respect provider terms, attribution, rate limits and licenses. Do not scrape Google Street View/Maps. Upload only photos you own or are permitted to process. Photos are sent to the configured photogrammetry endpoint only when the user explicitly starts reconstruction.
