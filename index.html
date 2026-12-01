@@ -57,7 +57,29 @@ $('areaMode').onclick=()=>{if(rectangleDrawer)rectangleDrawer.disable();if(isTou
 map.on('click',e=>{if(!mobileCornerMode)return;if(!firstCorner){firstCorner=e.latlng;cornerMarker=L.circleMarker(firstCorner,{radius:8,color:'#101509',weight:3,fillColor:'#baff45',fillOpacity:1}).addTo(map);$('areaMode').textContent='2. Ecke auf Karte tippen';status('Schritt 2 von 2: Tippe jetzt auf die gegenüberliegende Ecke.');return}secondMarker=L.circleMarker(e.latlng,{radius:8,color:'#101509',weight:3,fillColor:'#baff45',fillOpacity:1}).addTo(map);const bounds=L.latLngBounds(firstCorner,e.latlng);const rect=L.rectangle(bounds,{color:'#baff45',weight:3,fillOpacity:.10});finishArea(bounds,rect)});
 map.on(L.Draw.Event.CREATED,e=>finishArea(e.layer.getBounds(),e.layer));
 function status(s){$('roadStatus').textContent=s}
-function roadWidthFor(tags){if(tags.highway==='motorway'||tags.highway==='trunk')return 9;if(tags.highway==='primary'||tags.highway==='secondary')return 7;if(tags.highway==='residential'||tags.highway==='tertiary')return 5.5;if(tags.highway==='service')return 3.5;if(tags.highway==='footway'||tags.highway==='path')return 1.8;return Number($('roadWidth').value)||5.5}
+function parseOSMWidth(value){
+ if(!value)return null;
+ const raw=String(value).trim().toLowerCase().replace(',','.');
+ const n=parseFloat(raw);if(!Number.isFinite(n))return null;
+ const metres=raw.includes('ft')||raw.includes("'")?n*.3048:n;
+ return metres>=1&&metres<=40?metres:null;
+}
+function roadWidthFor(tags){
+ const explicit=parseOSMWidth(tags.width||tags.est_width);
+ if(explicit)return explicit;
+ const lanes=parseFloat(String(tags.lanes||'').replace(',','.'));
+ const highway=tags.highway||'road';
+ const laneWidth=({motorway:3.65,trunk:3.5,primary:3.25,secondary:3.15,tertiary:3,residential:2.9,unclassified:2.9,service:2.8})[highway]||2.7;
+ if(Number.isFinite(lanes)&&lanes>=1&&lanes<=12)return Math.max(2.2,Math.min(24,lanes*laneWidth+(lanes>1?1.2:.5)));
+ const defaults={
+  motorway:12,trunk:10,primary:8.5,secondary:7.2,tertiary:6.2,
+  'primary_link':6.5,'secondary_link':5.8,'tertiary_link':5.2,
+  residential:5.2,unclassified:4.8,living_street:4.2,
+  service:3.4,track:3,road:5,footway:1.8,path:1.5,
+  pedestrian:3.2,cycleway:2,steps:1.4
+ };
+ return defaults[highway]||Math.max(2,Math.min(8,Number($('roadWidth').value)||5.2));
+}
 async function loadRoadsForArea(){
  if(!area){status('Bitte zuerst ein Gebiet grün markieren.');return}
  if($('detectRoads').disabled)return;
@@ -81,7 +103,7 @@ async function loadRoadsForArea(){
     const tags={};Array.from(w.children).forEach(ch=>{if(ch.tagName==='tag')tags[ch.getAttribute('k')]=ch.getAttribute('v')});
     if(!tags.highway)return;
     const pts=Array.from(w.children).filter(ch=>ch.tagName==='nd').map(n=>nodes.get(n.getAttribute('ref'))).filter(Boolean);
-    if(pts.length>1)found.push({id:w.getAttribute('id'),name:tags.name||tags.highway,highway:tags.highway,width:roadWidthFor(tags),points:pts});
+    if(pts.length>1)found.push({id:w.getAttribute('id'),name:tags.name||tags.highway,highway:tags.highway,width:roadWidthFor(tags),widthSource:(tags.width||tags.est_width)?'OSM width':(tags.lanes?'lane count':'road class estimate'),lanes:tags.lanes||null,points:pts});
    });
    source='OpenStreetMap API';
   }catch(osmError){
@@ -99,7 +121,7 @@ async function loadRoadsForArea(){
      let response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'data='+encodeURIComponent(query),signal:c.signal,cache:'no-store'});
      if(!response.ok)throw Error('HTTP '+response.status);
      const json=await response.json();
-     found=(json.elements||[]).filter(x=>x.type==='way'&&x.geometry?.length>1).map(x=>({id:x.id,name:x.tags?.name||x.tags?.highway||'Straße',highway:x.tags?.highway||'road',width:roadWidthFor(x.tags||{}),points:x.geometry.map(p=>[Number(p.lat),Number(p.lon)])}));
+     found=(json.elements||[]).filter(x=>x.type==='way'&&x.geometry?.length>1).map(x=>({id:x.id,name:x.tags?.name||x.tags?.highway||'Straße',highway:x.tags?.highway||'road',width:roadWidthFor(x.tags||{}),widthSource:(x.tags?.width||x.tags?.est_width)?'OSM width':(x.tags?.lanes?'lane count':'road class estimate'),lanes:x.tags?.lanes||null,points:x.geometry.map(p=>[Number(p.lat),Number(p.lon)])}));
      if(found.length){source='Overpass';break}
      lastError='Keine Straßen im gewählten Gebiet';
     }catch(err){lastError=err.name==='AbortError'?'Zeitüberschreitung':err.message}
@@ -117,7 +139,7 @@ async function loadRoadsForArea(){
  }finally{$('detectRoads').disabled=false}
 }
 $('detectRoads').onclick=loadRoadsForArea;
-function drawRoads(){roadLayers.clearLayers();roads.forEach(r=>{const line=L.polyline(r.points,{color:'#e4a93f',weight:5,opacity:1,lineCap:'round',lineJoin:'round'}).bindTooltip(r.name);line.addTo(roadLayers)});$('roadCount').textContent=roads.length+' Straßenabschnitte';if(roads.length){const bounds=L.latLngBounds(roads.flatMap(r=>r.points));if(bounds.isValid())$('view3dStatus').textContent='3D-Modell: '+roads.length+' Straßenabschnitte'}else $('view3dStatus').textContent='Noch keine Straßen geladen';renderRoad3D()}
+function drawRoads(){roadLayers.clearLayers();roads.forEach(r=>{const line=L.polyline(r.points,{color:'#e4a93f',weight:Math.max(2,Math.min(9,(Number(r.width)||5)*.8)),opacity:1,lineCap:'round',lineJoin:'round'}).bindTooltip(r.name);line.addTo(roadLayers)});$('roadCount').textContent=roads.length+' Straßenabschnitte';if(roads.length){const bounds=L.latLngBounds(roads.flatMap(r=>r.points));if(bounds.isValid())$('view3dStatus').textContent='3D-Modell: '+roads.length+' Straßenabschnitte'}else $('view3dStatus').textContent='Noch keine Straßen geladen';renderRoad3D()}
 $('clearRoads').onclick=()=>{roads=[];drawRoads();status('Straßenliste geleert.')};
 $('searchPlace').onclick=async()=>{let q=$('placeInput').value.trim();if(!q)return;status('Suche Ort …');try{let r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q='+encodeURIComponent(q));let a=await r.json();if(!a.length)throw Error('Kein Treffer');map.setView([+a[0].lat,+a[0].lon],16);status('Karte zentriert: '+a[0].display_name)}catch(e){status('Ortssuche fehlgeschlagen: '+e.message)}};
 function localXY(lat,lon,o){let rad=Math.PI/180;return[(lon-o.lng)*111320*Math.cos(o.lat*rad),(lat-o.lat)*110540]}
