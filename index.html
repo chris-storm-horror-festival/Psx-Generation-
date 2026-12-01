@@ -14,7 +14,7 @@
 </div><div class="note">Startgebiet: Katzenelnbogen, Rheinland-Pfalz. Du kannst im Straßengenerator jederzeit andere Orte suchen.</div>
 </section>
 <section id="roadApp" class="hidden"><div class="layout"><section class="panel"><h1>Straßengenerator</h1><p>Auf dem Handy: Tippe auf „Bereich auswählen“, dann auf zwei gegenüberliegende Ecken der Karte. Auf dem PC kannst du das Rechteck ziehen.</p>
-<div class="toolbar"><button id="areaMode" class="active">▧ Bereich auswählen</button><button id="detectRoads" class="primary">Erkennung erneut starten</button><button id="clearRoads">Straßen löschen</button><button id="searchPlace">Ort suchen</button></div>
+<div class="toolbar"><button id="areaMode" class="active">▧ Bereich auswählen</button><button id="detectRoads" class="primary">Straßen generieren</button><button id="clearRoads">Straßen löschen</button><button id="searchPlace">Ort suchen</button></div>
 <div class="mapbox"><div id="map"></div></div>
 <h2>3D-Ansicht der Straßen</h2>
 <p>Die importierten Straßen werden hier als echte 3D-Fahrbahnflächen angezeigt. Mit einem Finger ziehen zum Drehen, mit zwei Fingern zoomen.</p>
@@ -22,7 +22,7 @@
 <div class="viewer3d"><div class="viewer-label" id="view3dStatus">Warte auf Straßendaten …</div><canvas id="road3d"></canvas></div>
 <div class="toolbar"><button id="exportObj" class="primary">OBJ exportieren</button><button id="exportJson">Projekt JSON</button><button id="texturePng">PSX-Textur PNG</button></div>
 <div class="stat"><b id="roadCount">0 Straßenabschnitte</b><div class="muted" id="roadStatus">Ziehe ein Rechteck auf der Karte, um den Bereich auszuwählen.</div></div>
-<div class="note">Die Karte zeigt eine Straßenkartenansicht ohne Satellitenfoto. Das grün markierte Rechteck definiert das Erfassungsgebiet. Vorhandene OSM-Straßengeometrien werden automatisch geladen und in 3D-Fahrbahnflächen umgewandelt. Der Import versucht mehrere Datenserver mit Wiederholungen. Die automatische 3D-Erzeugung läuft lokal im Browser; KI-Bilderkennung aus Satellitenpixeln benötigt zusätzlich einen eigenen Inferenzserver.</div>
+<div class="note">Die Karte zeigt eine Straßenkartenansicht ohne Satellitenfoto. Das grün markierte Rechteck definiert das Erfassungsgebiet. Mit „Straßen generieren“ werden die Straßenvektoren im Gebiet von mehreren Datenservern abgerufen, als Fahrbahnflächen nachgezeichnet und direkt als 3D-Modell dargestellt. Die 3D-Erzeugung läuft lokal im Browser. Das ist eine Vektordaten-Erfassung und keine KI-Pixelanalyse der gelben/weißen Kartenfarben; echte KI-Bilderkennung benötigt einen separaten Inferenzserver.</div>
 </section>
 <aside class="panel"><h2>Gebiet & Straßen</h2><label>Suchort</label><input id="placeInput" value="Katzenelnbogen, Deutschland"><label>Straßenbreite (m)</label><input id="roadWidth" type="number" value="5.5" min="1" max="35" step=".25">
 <div class="grid"><div><label>PSX-Detail</label><select id="detail"><option value="low">PS1 niedrig</option><option value="mid" selected>PS1 mittel</option><option value="high">PS1 hoch</option></select></div><div><label>Oberfläche</label><select id="surface"><option value="asphalt">Deutscher Asphalt</option><option value="patch">Reparierter Asphalt</option><option value="concrete">Betonplatten</option><option value="cobble">Kopfsteinpflaster</option></select></div></div>
@@ -68,7 +68,7 @@ async function loadRoadsForArea(){
    for(let retry=0;retry<2&&!data;retry++){
     attempts++;const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),35000);
     try{
-     status('Straßendaten werden geladen … Server '+(endpoints.indexOf(endpoint)+1)+'/'+endpoints.length+' · Versuch '+(retry+1)+'/2');
+     status('Straßen werden erfasst und für 3D aufgebaut … Server '+(endpoints.indexOf(endpoint)+1)+'/'+endpoints.length+' · Versuch '+(retry+1)+'/2');
      const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8','Accept':'application/json'},body:'data='+encodeURIComponent(query),signal:controller.signal,cache:'no-store'});
      if(!res.ok)throw Error('HTTP '+res.status);
      const parsed=await res.json();if(!Array.isArray(parsed.elements))throw Error('Ungültige Serverantwort');data=parsed;
@@ -82,7 +82,7 @@ async function loadRoadsForArea(){
   const found=(data.elements||[]).filter(x=>x.type==='way'&&x.geometry?.length>1).map(x=>({id:x.id,name:x.tags?.name||x.tags?.highway||'Straße',highway:x.tags?.highway||'road',width:roadWidthFor(x.tags||{}),points:x.geometry.map(p=>[Number(p.lat),Number(p.lon)])})).filter(x=>x.points.every(p=>Number.isFinite(p[0])&&Number.isFinite(p[1])));
   roads=found;drawRoads();
   if(!found.length)status('Server erreichbar, aber in diesem markierten Gebiet sind keine OSM-Straßen eingetragen. Wähle ein Gebiet mit vorhandenen OSM-Daten.');
-  else{status('Fertig: '+found.length+' Straßenabschnitte geladen. Das 3D-Straßenmodell wurde automatisch erstellt. (Serverversuche: '+attempts+')');$('view3dStatus').textContent='3D-Modell bereit · '+found.length+' Straßen'}
+  else{status('Fertig: '+found.length+' Straßenabschnitte generiert. 3D-Fahrbahnflächen sind bereit. (Serverversuche: '+attempts+')');$('view3dStatus').textContent='3D-Modell bereit · '+found.length+' Straßen'}
  }catch(e){status('Straßenimport fehlgeschlagen: '+e.message);$('view3dStatus').textContent='Kein 3D-Modell: Straßendaten fehlen'}
  finally{$('detectRoads').disabled=false}
 }
