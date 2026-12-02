@@ -277,6 +277,24 @@ function renderRoad3D(){
  roadTexture.needsUpdate=true;
  const mat=new THREE.MeshStandardMaterial({map:roadTexture,color:0xffffff,roughness:1,metalness:0,side:THREE.DoubleSide});
  let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
+ // Find shared OSM vertices and build one clean asphalt junction island above the overlapping road strips.
+ const junctions=new Map();
+ roads.forEach((road,ri)=>road.points.forEach(p=>{
+  const key=Number(p[0]).toFixed(5)+','+Number(p[1]).toFixed(5);
+  if(!junctions.has(key))junctions.set(key,{lat:Number(p[0]),lon:Number(p[1]),roads:new Set(),width:0});
+  const j=junctions.get(key);j.roads.add(ri);j.width=Math.max(j.width,Number(road.width)||5.5);
+ }));
+ const junctionList=[...junctions.values()].filter(j=>j.roads.size>=2);
+ const junctionCanvas=makeTexture(true),junctionTex=new THREE.CanvasTexture(junctionCanvas);
+ junctionTex.wrapS=THREE.RepeatWrapping;junctionTex.wrapT=THREE.RepeatWrapping;
+ junctionTex.anisotropy=renderer3d.capabilities.getMaxAnisotropy();
+ const junctionMat=new THREE.MeshStandardMaterial({map:junctionTex,color:0xffffff,roughness:1,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+ junctionList.forEach(j=>{
+  const p=localXY(j.lat,j.lon,origin),radius=Math.max(2.4,j.width*.78),segments=20,verts=[p[0],.14,-p[1]],uv=[.5,.5],idx=[];
+  for(let k=0;k<=segments;k++){const a=k/segments*Math.PI*2;verts.push(p[0]+Math.cos(a)*radius,.14,-p[1]+Math.sin(a)*radius);uv.push(.5+Math.cos(a)*.5,.5+Math.sin(a)*.5);if(k>0)idx.push(0,k,k+1)}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
+  const patch=new THREE.Mesh(g,junctionMat);patch.renderOrder=999;roadGroup3d.add(patch);
+ });
  roads.forEach(r=>{
   const pts=smoothRoadPoints(r.points).map(p=>localXY(p[0],p[1],origin));if(pts.length<2)return;
   const positions=[],uvs=[],indices=[];let distance=0;
@@ -292,7 +310,7 @@ function renderRoad3D(){
   const roadMat=mat.clone();roadMat.polygonOffset=true;roadMat.polygonOffsetFactor=-1;roadMat.polygonOffsetUnits=-1;const mesh=new THREE.Mesh(g,roadMat);mesh.receiveShadow=true;mesh.renderOrder=roadGroup3d.children.length+1;roadGroup3d.add(mesh);
  });
  if(roads.length&&Number.isFinite(minX)){target3d.set((minX+maxX)/2,0,-(minZ+maxZ)/2);distance3d=Math.max(20,Math.max(maxX-minX,maxZ-minZ)*1.3);updateCamera3D()}
- $('view3dStatus').textContent=roads.length?roads.length+' Straßenabschnitte · PSX-Textur aktiv':'Noch keine Straßen geladen';
+ $('view3dStatus').textContent=roads.length?roads.length+' Straßenabschnitte · '+junctionList.length+' Kreuzungspunkte erkannt · PSX-Textur aktiv':'Noch keine Straßen geladen';
 }
 function animateRoad3D(){if(!renderer3d)return;requestAnimationFrame(animateRoad3D);renderer3d.render(scene3d,camera3d)}
 
@@ -316,7 +334,7 @@ $('exportObj').onclick=async()=>{
  finally{btn.disabled=false;btn.textContent='3D-Modell + Textur exportieren (ZIP)'}
 };
 $('exportJson').onclick=()=>{let data={format:'PSX Generation Studio',version:'0.5',units:'meters',area:area?area.toBBoxString():null,roads,export_origin:area?area.getCenter():map.getCenter()};download('psx_roads_project.json',JSON.stringify(data,null,2),'application/json;charset=utf-8')};
-function makeTexture(){let n=Number($('texSize').value),c=document.createElement('canvas');c.width=c.height=n;let g=c.getContext('2d'),surf=$('surface').value,w=Number($('wear').value)/100;g.fillStyle=surf==='concrete'?'#777875':surf==='cobble'?'#68645c':'#34383a';g.fillRect(0,0,n,n);let seed=1947;function rnd(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}for(let i=0;i<n*n*.48;i++){let v=Math.floor(rnd()*65),a=.08+rnd()*.3;g.fillStyle='rgba('+v+','+v+','+v+','+a+')';g.fillRect(Math.floor(rnd()*n),Math.floor(rnd()*n),1+rnd()*2,1+rnd()*2)}if(surf==='patch'||w>.35){for(let i=0;i<Math.floor(n/18*w);i++){g.fillStyle='rgba(15,17,18,'+(.18+rnd()*.25)+')';g.fillRect(rnd()*n,rnd()*n,2+rnd()*n*.22,1+rnd()*3)}}if(surf==='cobble'){g.strokeStyle='#393a37';g.lineWidth=1;for(let y=0;y<n;y+=8)for(let x=0;x<n;x+=12)g.strokeRect(x+(y%16?5:0),y,11,7)}if(surf==='concrete'){g.strokeStyle='#3d4141';g.lineWidth=1;for(let y=0;y<n;y+=32){g.beginPath();g.moveTo(0,y);g.lineTo(n,y);g.stroke()}}if(surf==='asphalt'||surf==='patch'){g.strokeStyle='rgba(12,13,13,.65)';g.lineWidth=1;for(let i=0;i<Math.max(1,n/80*w);i++){let x=rnd()*n,y=rnd()*n;g.beginPath();g.moveTo(x,y);g.lineTo(x+2+rnd()*8,y+3+rnd()*10);g.stroke()}}if(surf==='asphalt'||surf==='patch'){g.save();g.strokeStyle='#e7e7e2';g.fillStyle='#e7e7e2';g.lineWidth=Math.max(2,n*.035);g.beginPath();g.moveTo(0,n*.09);g.lineTo(n,n*.09);g.moveTo(0,n*.91);g.lineTo(n,n*.91);g.stroke();const dashW=n*.16,dashH=Math.max(2,n*.035),gap=n*.24;for(let x=-dashW;x<n;x+=dashW+gap)g.fillRect(x,n*.5-dashH/2,dashW,dashH);g.restore()}return c}
+function makeTexture(noMarkings=false){let n=Number($('texSize').value),c=document.createElement('canvas');c.width=c.height=n;let g=c.getContext('2d'),surf=$('surface').value,w=Number($('wear').value)/100;g.fillStyle=surf==='concrete'?'#777875':surf==='cobble'?'#68645c':'#34383a';g.fillRect(0,0,n,n);let seed=1947;function rnd(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}for(let i=0;i<n*n*.48;i++){let v=Math.floor(rnd()*65),a=.08+rnd()*.3;g.fillStyle='rgba('+v+','+v+','+v+','+a+')';g.fillRect(Math.floor(rnd()*n),Math.floor(rnd()*n),1+rnd()*2,1+rnd()*2)}if(surf==='patch'||w>.35){for(let i=0;i<Math.floor(n/18*w);i++){g.fillStyle='rgba(15,17,18,'+(.18+rnd()*.25)+')';g.fillRect(rnd()*n,rnd()*n,2+rnd()*n*.22,1+rnd()*3)}}if(surf==='cobble'){g.strokeStyle='#393a37';g.lineWidth=1;for(let y=0;y<n;y+=8)for(let x=0;x<n;x+=12)g.strokeRect(x+(y%16?5:0),y,11,7)}if(surf==='concrete'){g.strokeStyle='#3d4141';g.lineWidth=1;for(let y=0;y<n;y+=32){g.beginPath();g.moveTo(0,y);g.lineTo(n,y);g.stroke()}}if(surf==='asphalt'||surf==='patch'){g.strokeStyle='rgba(12,13,13,.65)';g.lineWidth=1;for(let i=0;i<Math.max(1,n/80*w);i++){let x=rnd()*n,y=rnd()*n;g.beginPath();g.moveTo(x,y);g.lineTo(x+2+rnd()*8,y+3+rnd()*10);g.stroke()}}if(!noMarkings&&(surf==='asphalt'||surf==='patch')){g.save();g.strokeStyle='#e7e7e2';g.fillStyle='#e7e7e2';g.lineWidth=Math.max(2,n*.035);g.beginPath();g.moveTo(0,n*.09);g.lineTo(n,n*.09);g.moveTo(0,n*.91);g.lineTo(n,n*.91);g.stroke();const dashW=n*.16,dashH=Math.max(2,n*.035),gap=n*.24;for(let x=-dashW;x<n;x+=dashW+gap)g.fillRect(x,n*.5-dashH/2,dashW,dashH);g.restore()}return c}
 function updateTexture(){let c=makeTexture(),p=$('texPreview');p.width=c.width;p.height=c.height;p.getContext('2d').drawImage(c,0,0);if(threeReady&&roads.length)renderRoad3D();return c}
 $('regenTexture').onclick=updateTexture;$('roadTexScale').oninput=()=>{$('roadTexScaleValue').textContent=$('roadTexScale').value+' m pro Texturmuster';if(threeReady&&roads.length)renderRoad3D()};$('texturePng').onclick=()=>updateTexture().toBlob(b=>{let u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download='psx_german_road_texture.png';a.click();URL.revokeObjectURL(u)});
 $('runRoadAi').onclick=async()=>{let endpoint=$('roadAiUrl').value.trim();if(!area)return alert('Bitte erst ein Gebiet auswählen.');if(!endpoint)return alert('Bitte einen eigenen KI-Endpoint hinterlegen. Ohne Endpoint ist die OSM-Straßenerfassung die verfügbare Alternative.');if(!endpoint.startsWith('https://'))return alert('Nur HTTPS-Endpoints erlaubt.');$('roadAiStatus').textContent='KI-Anfrage läuft …';try{let r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({task:'roads_only_from_satellite',bbox:area.toBBoxString(),map_center:map.getCenter(),zoom:map.getZoom(),imagery_provider:'Esri World Imagery',return_format:'geojson'})});if(!r.ok)throw Error('HTTP '+r.status);let d=await r.json(),features=d.features||d.roads||[];let converted=features.map((f,i)=>{let coords=f.geometry?.coordinates||f.points||[];return{id:'ai-'+i,name:f.properties?.name||'KI-Straße',highway:'ai-detected',width:Number(f.properties?.width)||Number($('roadWidth').value),points:coords.map(c=>[c[1],c[0]])}}).filter(x=>x.points.length>1);roads=converted;drawRoads();$('roadAiStatus').textContent='KI lieferte '+converted.length+' Straßen. Bitte prüfen.'}catch(e){$('roadAiStatus').textContent='KI-Fehler: '+e.message}};
