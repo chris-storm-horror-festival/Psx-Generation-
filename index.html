@@ -326,25 +326,28 @@ $('roadSmooth').oninput=()=>{
 function buildTexturedOBJ(){
  const origin=area?area.getCenter():map.getCenter(),verts=[],uvs=[],faces=[];
  let vertexOffset=0,uvOffset=0;
- roads.forEach((road,ri)=>{
-  const pts=roadMeshPoints(road).map(p=>localXY(p[0],p[1],origin));
-  if(pts.length<2)return;
-  const left=[],right=[],leftUV=[],rightUV=[];let distance=0;
-  const width=(Number(road.width)||Number($('roadWidth').value)||5.5);
-  for(let i=0;i<pts.length;i++){
-   const [ox,oy]=roadRibbonOffset(pts,i,width/2);
-   if(i>0)distance+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);
-   verts.push([pts[i][0]+ox,.08,pts[i][1]+oy]);
-   left.push(vertexOffset+1);vertexOffset++;
-   verts.push([pts[i][0]-ox,.08,pts[i][1]-oy]);
-   right.push(vertexOffset+1);vertexOffset++;
-   const texLength=Math.max(4,Number($('roadTexScale')?.value)||14);uvs.push([0,distance/texLength],[1,distance/texLength]);
-   leftUV.push(uvOffset+1);rightUV.push(uvOffset+2);uvOffset+=2;
+ roads.forEach(road=>{
+  const pts=roadMeshPoints(road).map(p=>localXY(p[0],p[1],origin));if(pts.length<2)return;
+  const half=(Number(road.width)||Number($('roadWidth').value)||5.5)/2,texLength=Math.max(4,Number($('roadTexScale')?.value)||14);
+  let distance=0;
+  const vertex=(x,y,z,u,v)=>{verts.push([x,y,z]);uvs.push([u,v]);return verts.length};
+  for(let i=0;i<pts.length-1;i++){
+   const a=pts[i],b=pts[i+1],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len<.02)continue;
+   const nx=-dz/len*half,nz=dx/len*half;
+   const v0=vertex(a[0]+nx,.08,a[1]+nz,0,distance/texLength);
+   const v1=vertex(a[0]-nx,.08,a[1]-nz,1,distance/texLength);
+   const v2=vertex(b[0]+nx,.08,b[1]+nz,0,(distance+len)/texLength);
+   const v3=vertex(b[0]-nx,.08,b[1]-nz,1,(distance+len)/texLength);
+   faces.push([v0,v1,v2],[v1,v3,v2]);distance+=len;
   }
-  for(let i=1;i<pts.length;i++){
-   faces.push([left[i-1],right[i-1],right[i]],[left[i-1],right[i],left[i]]);
-  }
+  const sides=8;
+  pts.forEach(p=>{
+   const center=vertex(p[0],.081,p[1],.5,.5),ring=[];
+   for(let s=0;s<sides;s++){const a=s/sides*Math.PI*2;ring.push(vertex(p[0]+Math.cos(a)*half,.081,p[1]+Math.sin(a)*half,.5+.5*Math.cos(a),.5+.5*Math.sin(a)))}
+   for(let s=0;s<sides;s++)faces.push([center,ring[s],ring[(s+1)%sides]]);
+  });
  });
+
  const lines=['# PSX Generation Studio textured road mesh','mtllib psx_roads.mtl','o PSX_Road_Network'];
  verts.forEach(v=>lines.push('v '+v.map(n=>n.toFixed(4)).join(' ')));
  uvs.forEach(v=>lines.push('vt '+v.map(n=>n.toFixed(5)).join(' ')));
@@ -407,18 +410,31 @@ function renderRoad3D(){
  let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
  const junctionList=roadJunctions();
  roads.forEach(r=>{
-  const smoothGeo=roadMeshPoints(r);const pts=smoothGeo.map(p=>localXY(p[0],p[1],origin));if(pts.length<2)return;
+  const smoothGeo=roadMeshPoints(r),pts=smoothGeo.map(p=>localXY(p[0],p[1],origin));if(pts.length<2)return;
   const positions=[],uvs=[],indices=[];let distance=0;
-  for(let i=0;i<pts.length;i++){
-   const w=(Number(r.width)||5.5)/2,[ox,oz]=roadRibbonOffset(pts,i,w);
-   if(i>0)distance+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);
-   const lx=pts[i][0]+ox,lz=pts[i][1]+oz,rx=pts[i][0]-ox,rz=pts[i][1]-oz;
-   const elev=terrainHeightAt(smoothGeo[i][0],smoothGeo[i][1]);positions.push(lx,.08+elev,-lz,rx,.08+elev,-rz);const texLength=Math.max(4,Number($('roadTexScale')?.value)||14);uvs.push(0,distance/texLength,1,distance/texLength);
-   minX=Math.min(minX,lx,rx);maxX=Math.max(maxX,lx,rx);minZ=Math.min(minZ,lz,rz);maxZ=Math.max(maxZ,lz,rz);
-   if(i>0){const k=i*2;indices.push(k-2,k-1,k,k-1,k+1,k)}
+  const half=(Number(r.width)||5.5)/2,texLength=Math.max(4,Number($('roadTexScale')?.value)||14);
+  const vertex=(x,y,z,u,v)=>{positions.push(x,y,z);uvs.push(u,v);return positions.length/3-1};
+  for(let i=0;i<pts.length-1;i++){
+   const a=pts[i],b=pts[i+1],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len<.02)continue;
+   const nx=-dz/len*half,nz=dx/len*half;
+   const yA=.08+terrainHeightAt(smoothGeo[i][0],smoothGeo[i][1]),yB=.08+terrainHeightAt(smoothGeo[i+1][0],smoothGeo[i+1][1]);
+   const v0=vertex(a[0]+nx,yA,-(a[1]+nz),0,distance/texLength);
+   const v1=vertex(a[0]-nx,yA,-(a[1]-nz),1,distance/texLength);
+   const v2=vertex(b[0]+nx,yB,-(b[1]+nz),0,(distance+len)/texLength);
+   const v3=vertex(b[0]-nx,yB,-(b[1]-nz),1,(distance+len)/texLength);
+   indices.push(v0,v1,v2,v1,v3,v2);distance+=len;
   }
+  // Small circular joins remove spikes at bends and keep the ribbon visually continuous.
+  const sides=8;
+  pts.forEach((p,i)=>{
+   const y=.081+terrainHeightAt(smoothGeo[i][0],smoothGeo[i][1]),center=vertex(p[0],y,-p[1],.5,distance/texLength),ring=[];
+   for(let s=0;s<sides;s++){const a=s/sides*Math.PI*2;ring.push(vertex(p[0]+Math.cos(a)*half,y,-(p[1]+Math.sin(a)*half),.5+.5*Math.cos(a),distance/texLength+.5*Math.sin(a)))}
+   for(let s=0;s<sides;s++)indices.push(center,ring[s],ring[(s+1)%sides]);
+  });
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));g.setIndex(indices);g.computeVertexNormals();
-  const roadMat=mat.clone();roadMat.polygonOffset=true;roadMat.polygonOffsetFactor=-1;roadMat.polygonOffsetUnits=-1;const mesh=new THREE.Mesh(g,roadMat);mesh.receiveShadow=true;mesh.renderOrder=roadGroup3d.children.length+1;roadGroup3d.add(mesh);
+  const roadMat=mat.clone();roadMat.polygonOffset=true;roadMat.polygonOffsetFactor=-1;roadMat.polygonOffsetUnits=-1;
+  const mesh=new THREE.Mesh(g,roadMat);mesh.receiveShadow=true;mesh.renderOrder=roadGroup3d.children.length+1;roadGroup3d.add(mesh);
+  pts.forEach(p=>{minX=Math.min(minX,p[0]-half);maxX=Math.max(maxX,p[0]+half);minZ=Math.min(minZ,p[1]-half);maxZ=Math.max(maxZ,p[1]+half)});
  });
  if(terrainData){const {bounds,width,height,values}=terrainData,positions=[],uvs=[],indices=[];for(let y=0;y<height;y++)for(let x=0;x<width;x++){const lat=bounds.north-(bounds.north-bounds.south)*y/(height-1),lon=bounds.west+(bounds.east-bounds.west)*x/(width-1),p=localXY(lat,lon,origin),elev=values[y*width+x]-terrainData.min;positions.push(p[0],elev-.04,-p[1]);uvs.push(x/(width-1),y/(height-1));minX=Math.min(minX,p[0]);maxX=Math.max(maxX,p[0]);minZ=Math.min(minZ,p[1]);maxZ=Math.max(maxZ,p[1])}for(let y=0;y<height-1;y++)for(let x=0;x<width-1;x++){const a=y*width+x,b=a+1,c=a+width,d=c+1;indices.push(a,c,b,b,c,d)}const tg=new THREE.BufferGeometry();tg.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));tg.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));tg.setIndex(indices);tg.computeVertexNormals();const tm=new THREE.Mesh(tg,new THREE.MeshStandardMaterial({color:0x71805a,roughness:1,side:THREE.DoubleSide}));tm.receiveShadow=true;tm.renderOrder=-5;roadGroup3d.add(tm)}
  if(roads.length&&Number.isFinite(minX)){target3d.set((minX+maxX)/2,0,-(minZ+maxZ)/2);distance3d=Math.max(20,Math.max(maxX-minX,maxZ-minZ)*1.3);updateCamera3D()}
@@ -488,7 +504,7 @@ async function previewForestModels(){
  }catch(e){$('forestStatus').textContent='Modellvorschau fehlgeschlagen: '+e.message;console.error('Forest model preview',e)}
  finally{button.disabled=false}
 }
-async function generateForestMeshes(){
+async async function generateForestMeshes(){
  if(!threeReady||!scene3d)return;
  if(forestGroup3d)clearForestMeshes();
  forestGroup3d=new THREE.Group();forestGroup3d.name='PSX Forest · Original Retro Tree Pack';
@@ -533,17 +549,32 @@ async function generateForestMeshes(){
 
 async function loadForest(){
  if(!area){alert('Bitte zuerst ein Gebiet markieren.');return}if(forestBusy)return;
- forestBusy=true;$('generateForest').disabled=true;$('forestStatus').textContent='Waldflächen werden aus OpenStreetMap geladen …';
+ forestBusy=true;$('generateForest').disabled=true;setForestProgress(1,'Verbindung zu OpenStreetMap');$('forestStatus').textContent='Waldflächen werden von mehreren OpenStreetMap-Servern geladen …';
  const b=area.toBBoxString().split(',').map(Number),south=b[1],west=b[0],north=b[3],east=b[2];
- const query='[out:json][timeout:25];(way["landuse"="forest"]('+south+','+west+','+north+','+east+');way["natural"="wood"]('+south+','+west+','+north+','+east+'););out geom;';
- const endpoints=['https://overpass.kumi.systems/api/interpreter','https://overpass-api.de/api/interpreter'];let error='Keine Antwort';
+ const query='[out:json][timeout:40];(way["landuse"="forest"]('+south+','+west+','+north+','+east+');way["natural"="wood"]('+south+','+west+','+north+','+east+'););out geom;';
+ const endpoints=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter','https://overpass.nchc.org.tw/api/interpreter'];
+ let errors=[];
  try{
-  let data=null;for(const endpoint of endpoints){const c=new AbortController(),t=setTimeout(()=>c.abort(),30000);try{const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'data='+encodeURIComponent(query),signal:c.signal,cache:'no-store'});if(!response.ok)throw Error('HTTP '+response.status);data=await response.json();break}catch(e){error=e.name==='AbortError'?'Zeitüberschreitung':e.message}finally{clearTimeout(t)}}
-  if(!data)throw Error(error);
-  forestPolygons=(data.elements||[]).filter(x=>x.type==='way'&&x.geometry?.length>=4).map(x=>x.geometry.map(p=>[Number(p.lat),Number(p.lon)]));setForestProgress(3,'Waldflächen gefunden');
+  let data=null;
+  for(let round=0;round<2&&!data;round++){
+   for(const endpoint of endpoints){
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),50000);
+    try{
+     const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8','Accept':'application/json'},body:'data='+encodeURIComponent(query),signal:controller.signal,cache:'no-store'});
+     if(!response.ok)throw Error('HTTP '+response.status);
+     const result=await response.json();if(!Array.isArray(result.elements))throw Error('Ungültige OSM-Antwort');
+     data=result;break;
+    }catch(e){errors.push(endpoint.replace('https://','')+': '+(e.name==='AbortError'?'Zeitüberschreitung':e.message))}
+    finally{clearTimeout(timer)}
+   }
+   if(!data&&round===0){$('forestStatus').textContent='Ein OSM-Server ist nicht erreichbar. Zweiter Versuch mit Ausweichservern …';await new Promise(resolve=>setTimeout(resolve,900))}
+  }
+  if(!data)throw Error('Alle OSM-Server sind vorübergehend nicht erreichbar. Bitte in 1–2 Minuten erneut versuchen. '+errors.slice(-3).join(' · '));
+  forestPolygons=(data.elements||[]).filter(x=>x.type==='way'&&x.geometry?.length>=4).map(x=>x.geometry.map(p=>[Number(p.lat),Number(p.lon)]));
+  setForestProgress(3,'Waldflächen gefunden');
   if(!forestPolygons.length)throw Error('Keine kartierten Waldflächen im Auswahlgebiet gefunden.');
-  generateForestMeshes();
- }catch(e){$('forestStatus').textContent='Waldimport fehlgeschlagen: '+e.message;console.error('Forest generation',e)}
+  await generateForestMeshes();
+ }catch(e){setForestProgress(0,'Import fehlgeschlagen');$('forestStatus').textContent='Waldimport fehlgeschlagen: '+e.message;console.error('Forest generation',e)}
  finally{forestBusy=false;$('generateForest').disabled=false}
 }
 $('generateForest').onclick=loadForest;$('previewForestModels').onclick=previewForestModels;$('clearForest').onclick=()=>{clearForest();clearForestPreview()};
