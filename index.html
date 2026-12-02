@@ -59,7 +59,7 @@
 <aside><h2>Aufnahmeparameter</h2><div class="grid"><div><label>Gehstrecke (Meter)</label><input id="walkDistance" type="number" value="10" min="0.5" step=".5"></div><div><label>Kamera-Höhe (m)</label><input id="cameraHeight" type="number" value="1.6" min=".5" step=".1"></div></div><label>Rekonstruktions-Endpoint HTTPS</label><input id="photoEndpoint" placeholder="https://server.example/reconstruct"><button id="reconstruct" class="primary">3D-Rekonstruktion starten</button><div class="stat" id="photoStatus">Noch keine Rekonstruktion gestartet.</div><div class="note warn">Die Rekonstruktion benötigt einen separaten Photogrammetrie-Server (z. B. COLMAP/OpenMVG plus Mesh-Texturierung). Diese GitHub-Pages-App kann den Rechenjob anstoßen und das Ergebnis herunterladen, rechnet aber nicht selbst photogrammetrisch.</div></aside></div>
 </div></section>
 </main>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 const $=id=>document.getElementById(id);function show(id){['home','roadApp','photoApp'].forEach(x=>$(x).classList.toggle('hidden',x!==id));if(id==='roadApp'&&map)setTimeout(()=>{map.invalidateSize();resizeRoad3D()},180)}
 $('openRoad').onclick=()=>show('roadApp');$('openPhoto').onclick=()=>show('photoApp');$('homeBtn').onclick=()=>show('home');
@@ -467,36 +467,72 @@ function clearForest(){clearForestMeshes();forestPolygons=[];$('forestStatus').t
 function forestPointInPoly(lat,lon,poly){
  let inside=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if(((a[1]>lon)!==(b[1]>lon))&&(lat<(b[0]-a[0])*(lon-a[1])/(b[1]-a[1]||1e-12)+a[0]))inside=!inside}return inside;
 }
-function makeForestGeometry(kind){
- const trunk=new THREE.CylinderGeometry(.13,.22,2.1,5,1),crown=kind==='conifer'?new THREE.ConeGeometry(1.05,3.8,6,2):kind==='dead'?new THREE.IcosahedronGeometry(1.25,0):new THREE.IcosahedronGeometry(1.35,1);
- crown.translate(0,2.55,0);trunk.translate(0,1.05,0);
- return {trunk,crown};
+const FOREST_MODEL_FILES={
+ living:['tree_rt_1.glb','tree_rt_2.glb','tree_rt_2_1.glb','tree_rt_3.glb','tree_rt_4.glb','small_tree_rt_1.glb'],
+ dead:['dead_tree_rt_1.glb','dead_tree_rt_2.glb']
+};
+let forestModelCache=null;
+function loadForestModels(){
+ if(forestModelCache)return forestModelCache;
+ forestModelCache=(async()=>{
+  if(!THREE.GLTFLoader)throw Error('GLTFLoader konnte nicht geladen werden.');
+  const loader=new THREE.GLTFLoader(),files=[...FOREST_MODEL_FILES.living,...FOREST_MODEL_FILES.dead],loaded={};
+  await Promise.all(files.map(file=>new Promise((resolve,reject)=>{
+   loader.load('./'+file,gltf=>{loaded[file]=gltf.scene;resolve()},undefined,reject);
+  })));
+  return loaded;
+ })().catch(e=>{forestModelCache=null;throw e});
+ return forestModelCache;
+}
+function clearForestMeshes(){
+ if(forestGroup3d&&scene3d){scene3d.remove(forestGroup3d);forestGroup3d=null}
 }
 function generateForestMeshes(){
  if(!threeReady||!scene3d)return;
  if(forestGroup3d)clearForestMeshes();
- forestGroup3d=new THREE.Group();forestGroup3d.name='PSX Low Poly Forest';
+ forestGroup3d=new THREE.Group();forestGroup3d.name='PSX Forest · Original Retro Tree Pack';
  const origin=area?area.getCenter():map.getCenter(),style=$('forestStyle').value,scale=Number($('forestScale').value)/100;
  const max=Number($('forestLimit').value),density=Number($('forestDensity').value)/100;
- const kinds=style==='mixed'?['conifer','deciduous','deciduous','conifer','dead']:style==='dead'?['dead']:[style];
- const batches=new Map();let total=0,seed=73421;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
- const sample=[];
+ const deadOnly=style==='dead';
+ const batches=[];let total=0,seed=73421;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
  for(const poly of forestPolygons){
   if(poly.length<4)continue;const lats=poly.map(p=>p[0]),lons=poly.map(p=>p[1]),minLat=Math.min(...lats),maxLat=Math.max(...lats),minLon=Math.min(...lons),maxLon=Math.max(...lons);
   const areaM=Math.max(1,(maxLat-minLat)*110540*(maxLon-minLon)*111320*Math.cos(origin.lat*Math.PI/180));
   const count=Math.min(max-total,Math.max(3,Math.floor(areaM/125*density)));
-  let accepted=0,tries=0;while(accepted<count&&tries<count*18){tries++;const lat=minLat+rnd()*(maxLat-minLat),lon=minLon+rnd()*(maxLon-minLon);if(!forestPointInPoly(lat,lon,poly)||!buildingInsideSelection(lat,lon))continue;sample.push({lat,lon,kind:kinds[Math.floor(rnd()*kinds.length)],scale:(.72+rnd()*.62)*scale,rotation:rnd()*Math.PI*2});accepted++}total+=accepted;if(total>=max)break;
+  let accepted=0,tries=0;while(accepted<count&&tries<count*18){tries++;const lat=minLat+rnd()*(maxLat-minLat),lon=minLon+rnd()*(maxLon-minLon);if(!forestPointInPoly(lat,lon,poly)||!buildingInsideSelection(lat,lon))continue;
+   const files=deadOnly?FOREST_MODEL_FILES.dead:FOREST_MODEL_FILES.living;
+   const file=files[Math.floor(rnd()*files.length)];
+   batches.push({lat,lon,file,scale:(.72+rnd()*.62)*scale,rotation:rnd()*Math.PI*2});accepted++;
+  }total+=accepted;if(total>=max)break;
  }
- const keys=[...new Set(sample.map(x=>x.kind))];
- keys.forEach(kind=>{
-  const list=sample.filter(x=>x.kind===kind),geo=makeForestGeometry(kind);
-  const trunkMat=new THREE.MeshStandardMaterial({color:kind==='dead'?0x51483e:0x59432f,roughness:1}),crownMat=new THREE.MeshStandardMaterial({color:kind==='conifer'?0x294a36:kind==='dead'?0x62584d:0x456b3d,roughness:1,flatShading:true});
-  const trunks=new THREE.InstancedMesh(geo.trunk,trunkMat,list.length),crowns=new THREE.InstancedMesh(geo.crown,crownMat,list.length),dummy=new THREE.Object3D();
-  list.forEach((tree,i)=>{const p=localXY(tree.lat,tree.lon,origin),e=terrainHeightAt(tree.lat,tree.lon);dummy.position.set(p[0],e, -p[1]);dummy.rotation.y=tree.rotation;dummy.scale.setScalar(tree.scale);dummy.updateMatrix();trunks.setMatrixAt(i,dummy.matrix);dummy.position.y+=2.05*tree.scale;dummy.updateMatrix();crowns.setMatrixAt(i,dummy.matrix)});
-  trunks.instanceMatrix.needsUpdate=true;crowns.instanceMatrix.needsUpdate=true;forestGroup3d.add(trunks,crowns);
- });
- scene3d.add(forestGroup3d);$('forestStatus').textContent=total+' Low-Poly-Bäume aus '+forestPolygons.length+' Waldflächen generiert · Instanced Rendering aktiv.';
+ if(!batches.length){$('forestStatus').textContent='Keine Baumpositionen innerhalb der Waldflächen gefunden.';return}
+ $('forestStatus').textContent='Lade Originalmodelle aus dem Retro Tree Pack …';
+ loadForestModels().then(models=>{
+  if(!forestGroup3d||!scene3d)return;
+  const boxCache={};
+  for(const tree of batches){
+   const source=models[tree.file];if(!source)continue;
+   let model=source.clone(true);
+   model.updateMatrixWorld(true);
+   let box=boxCache[tree.file];
+   if(!box){box=new THREE.Box3().setFromObject(source);boxCache[tree.file]=box}
+   const size=new THREE.Vector3();box.getSize(size);
+   const maxDim=Math.max(size.x,size.y,size.z)||1,targetHeight=tree.file==='small_tree_rt_1.glb'?2.8:5.2;
+   const factor=targetHeight/maxDim*tree.scale;
+   model.scale.setScalar(factor);model.rotation.y=tree.rotation;
+   const p=localXY(tree.lat,tree.lon,origin),e=terrainHeightAt(tree.lat,tree.lon);
+   model.position.set(p[0],e,-p[1]);
+   const center=new THREE.Vector3();box.getCenter(center);
+   model.position.x-=center.x*factor;model.position.y-=box.min.y*factor;model.position.z-=center.z*factor;
+   model.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=true}});
+   forestGroup3d.add(model);
+  }
+  scene3d.add(forestGroup3d);
+  $('forestStatus').textContent+='';
+  $('forestStatus').textContent+batches.length+' Originalbäume aus dem Retro Tree Pack generiert · '+forestPolygons.length+' Waldflächen · '+Object.keys(models).length+' GLB-Modelle geladen.';
+ }).catch(e=>{$('forestStatus').textContent='Originalmodelle konnten nicht geladen werden: '+e.message;console.error('Forest GLB loading',e)});
 }
+
 async function loadForest(){
  if(!area){alert('Bitte zuerst ein Gebiet markieren.');return}if(forestBusy)return;
  forestBusy=true;$('generateForest').disabled=true;$('forestStatus').textContent='Waldflächen werden aus OpenStreetMap geladen …';
