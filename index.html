@@ -3,7 +3,8 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
 <style>
 
-:root{color-scheme:dark;--bg:#090c10;--panel:#151b23;--line:#34404d;--txt:#edf2f7;--muted:#9ba8b7;--lime:#baff45;--orange:#ffb84d}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.45 system-ui,Arial}header{padding:14px 20px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}.logo{font-weight:950;letter-spacing:.13em}.logo span{color:var(--lime)}main{max-width:1500px;margin:18px auto;padding:0 12px 40px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:14px}h1{font-size:25px;margin:0 0 5px}h2{font-size:12px;letter-spacing:.12em;text-transform:uppercase;margin:18px 0 8px;color:#dbe4ed}p{color:var(--muted);margin:5px 0 12px}.muted{color:var(--muted)}button,.file{border:1px solid #485565;background:#27323e;color:var(--txt);padding:10px 12px;border-radius:8px;font-weight:750;font-size:12px;cursor:pointer}button.primary,button.active{background:var(--lime);border-color:var(--lime);color:#101509}button:disabled{opacity:.35;cursor:not-allowed}.toolbar{display:flex;gap:7px;flex-wrap:wrap;margin:11px 0}.file{display:inline-flex;align-items:center}.file input{display:none}.hidden{display:none!important}.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:22px}.choice{padding:24px;min-height:190px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(145deg,#202a35,#11171e);border:1px solid #44515f}.choice strong{font-size:21px}.choice .ico{font-size:32px}.choice:hover{border-color:var(--lime)}.layout{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,.8fr);gap:14px}.mapbox{height:min(65vh,680px);min-height:400px;border:1px solid var(--line);border-radius:9px;overflow:hidden}#map{height:100%;width:100%}.building-beta{margin:12px 0;padding:12px;border:1px solid #46515c;border-radius:10px;background:#101821}.building-beta h3{margin:0 0 7px}.building-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:9px 0}.building-tile{min-width:0;border:1px solid #394655;border-radius:7px;padding:4px;background:#0b1118;text-align:center;font-size:11px}.building-tile canvas{width:100%;aspect-ratio:1;display:block;border-radius:4px}.building-tile span{display:block;padding:4px 0}.building-beta input[type=range]{width:100%}.building-beta label{display:block;margin:7px 0}.building-progress{margin:10px 0;padding:9px;background:#0a1119;border:1px solid #354354;border-radius:8px}.building-progress-head{display:flex;justify-content:space-between;font-size:12px;color:#dce5ef;margin-bottom:7px}.building-progress-track{height:9px;border-radius:9px;background:#29333e;overflow:hidden}.building-progress-track>div{height:100%;width:0;background:#baff45;transition:width .25s ease;border-radius:9px}.viewer3d{height:440px;min-height:320px;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:radial-gradient(ellipse at 50% 30%,#273441,#090d12 75%);position:relative}#road3d{width:100%;height:100%;display:block;touch-action:none}.viewer-tools{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0}.viewer-tools button{min-height:40px}.viewer-label{position:absolute;left:10px;top:10px;z-index:2;background:#0b1016cc;padding:5px 8px;border-radius:6px;color:#dce7f1;font-size:11px;pointer-events:none}.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}label{display:block;color:var(--muted);font-size:11px;margin:8px 0 4px}input,select,textarea{width:100%;background:#0b1016;color:var(--txt);border:1px solid var(--line);border-radius:7px;padding:9px}input[type=file]{padding:6px}input[type=color]{height:38px;padding:3px}.stat{background:#0b1016;border:1px solid var(--line);border-radius:8px;padding:10px;margin:9px 0}.note{font-size:11px;background:#1d2516;border-left:3px solid var(--lime);padding:10px;border-radius:0 7px 7px 0;margin:10px 0;color:#d6e0e8}.warn{background:#2a2114;border-color:var(--orange)}.thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.thumb img{width:100%;height:90px;object-fit:cover;border-radius:6px}.thumb small{display:block;overflow-wrap:anywhere;color:var(--muted)}#texPreview{width:100%;image-rendering:pixelated;border:1px solid var(--line);border-radius:7px;background:#222}.leaflet-container{background:#202832}.leaflet-control-layers,.leaflet-bar a{background:#17212b!important;color:white!important;border-color:#485361!important}.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#17212b;color:white}.pill{display:inline-block;padding:4px 8px;background:#28333f;border-radius:30px;font-size:10px;color:#dce4ec}.footer{font-size:10px;color:#8995a2;margin-top:10px}@media(max-width:900px){.layout{grid-template-columns:1fr}.cards{grid-template-columns:1fr}.viewer3d{height:48vh;min-height:300px;max-height:500px}.mapbox{height:48vh;min-height:300px;max-height:520px}.panel{padding:12px}.toolbar button{min-height:44px;flex:1 1 auto}.toolbar{gap:8px}#areaMode{flex-basis:100%;font-size:14px;min-height:50px}#detectRoads{flex-basis:100%;min-height:48px;font-size:14px}#searchPlace{flex:1}}@media(max-width:480px){header{padding:10px 12px}.logo{font-size:12px}main{margin:10px auto;padding:0 8px 24px}h1{font-size:21px}.mapbox{height:44vh;min-height:280px}.leaflet-control-zoom a{width:42px!important;height:42px!important;line-height:42px!important;font-size:22px!important}.leaflet-control-layers-toggle{width:42px!important;height:42px!important}.stat{font-size:13px}}
+:root{color-scheme:dark;--bg:#090c10;--panel:#151b23;--line:#34404d;--txt:#edf2f7;--muted:#9ba8b7;--lime:#baff45;--orange:#ffb84d}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.45 system-ui,Arial}header{padding:14px 20px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}.logo{font-weight:950;letter-spacing:.13em}.logo span{color:var(--lime)}main{max-width:1500px;margin:18px auto;padding:0 12px 40px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:14px}h1{font-size:25px;margin:0 0 5px}h2{font-size:12px;letter-spacing:.12em;text-transform:uppercase;margin:18px 0 8px;color:#dbe4ed}p{color:var(--muted);margin:5px 0 12px}.muted{color:var(--muted)}button,.file{border:1px solid #485565;background:#27323e;color:var(--txt);padding:10px 12px;border-radius:8px;font-weight:750;font-size:12px;cursor:pointer}button.primary,button.active{background:var(--lime);border-color:var(--lime);color:#101509}button:disabled{opacity:.35;cursor:not-allowed}.toolbar{display:flex;gap:7px;flex-wrap:wrap;margin:11px 0}.file{display:inline-flex;align-items:center}.file input{display:none}.hidden{display:none!important}.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:22px}.choice{padding:24px;min-height:190px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(145deg,#202a35,#11171e);border:1px solid #44515f}.choice strong{font-size:21px}.choice .ico{font-size:32px}.choice:hover{border-color:var(--lime)}.layout{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,.8fr);gap:14px}.mapbox{height:min(65vh,680px);min-height:400px;border:1px solid var(--line);border-radius:9px;overflow:hidden}#map{height:100%;width:100%}.road-filter-panel{margin:10px 0;padding:11px;border:1px solid #394655;border-radius:8px;background:#0d141c}.road-filter-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:9px 0}.road-filter-grid label{display:flex;align-items:center;gap:7px}.forest-beta{border-color:#526c4b;background:#101a16}.forest-beta input[type=range]{width:100%}@media(max-width:600px){.road-filter-grid{grid-template-columns:1fr}}
+.building-beta{margin:12px 0;padding:12px;border:1px solid #46515c;border-radius:10px;background:#101821}.building-beta h3{margin:0 0 7px}.building-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:9px 0}.building-tile{min-width:0;border:1px solid #394655;border-radius:7px;padding:4px;background:#0b1118;text-align:center;font-size:11px}.building-tile canvas{width:100%;aspect-ratio:1;display:block;border-radius:4px}.building-tile span{display:block;padding:4px 0}.building-beta input[type=range]{width:100%}.building-beta label{display:block;margin:7px 0}.building-progress{margin:10px 0;padding:9px;background:#0a1119;border:1px solid #354354;border-radius:8px}.building-progress-head{display:flex;justify-content:space-between;font-size:12px;color:#dce5ef;margin-bottom:7px}.building-progress-track{height:9px;border-radius:9px;background:#29333e;overflow:hidden}.building-progress-track>div{height:100%;width:0;background:#baff45;transition:width .25s ease;border-radius:9px}.viewer3d{height:440px;min-height:320px;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:radial-gradient(ellipse at 50% 30%,#273441,#090d12 75%);position:relative}#road3d{width:100%;height:100%;display:block;touch-action:none}.viewer-tools{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0}.viewer-tools button{min-height:40px}.viewer-label{position:absolute;left:10px;top:10px;z-index:2;background:#0b1016cc;padding:5px 8px;border-radius:6px;color:#dce7f1;font-size:11px;pointer-events:none}.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}label{display:block;color:var(--muted);font-size:11px;margin:8px 0 4px}input,select,textarea{width:100%;background:#0b1016;color:var(--txt);border:1px solid var(--line);border-radius:7px;padding:9px}input[type=file]{padding:6px}input[type=color]{height:38px;padding:3px}.stat{background:#0b1016;border:1px solid var(--line);border-radius:8px;padding:10px;margin:9px 0}.note{font-size:11px;background:#1d2516;border-left:3px solid var(--lime);padding:10px;border-radius:0 7px 7px 0;margin:10px 0;color:#d6e0e8}.warn{background:#2a2114;border-color:var(--orange)}.thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.thumb img{width:100%;height:90px;object-fit:cover;border-radius:6px}.thumb small{display:block;overflow-wrap:anywhere;color:var(--muted)}#texPreview{width:100%;image-rendering:pixelated;border:1px solid var(--line);border-radius:7px;background:#222}.leaflet-container{background:#202832}.leaflet-control-layers,.leaflet-bar a{background:#17212b!important;color:white!important;border-color:#485361!important}.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#17212b;color:white}.pill{display:inline-block;padding:4px 8px;background:#28333f;border-radius:30px;font-size:10px;color:#dce4ec}.footer{font-size:10px;color:#8995a2;margin-top:10px}@media(max-width:900px){.layout{grid-template-columns:1fr}.cards{grid-template-columns:1fr}.viewer3d{height:48vh;min-height:300px;max-height:500px}.mapbox{height:48vh;min-height:300px;max-height:520px}.panel{padding:12px}.toolbar button{min-height:44px;flex:1 1 auto}.toolbar{gap:8px}#areaMode{flex-basis:100%;font-size:14px;min-height:50px}#detectRoads{flex-basis:100%;min-height:48px;font-size:14px}#searchPlace{flex:1}}@media(max-width:480px){header{padding:10px 12px}.logo{font-size:12px}main{margin:10px auto;padding:0 8px 24px}h1{font-size:21px}.mapbox{height:44vh;min-height:280px}.leaflet-control-zoom a{width:42px!important;height:42px!important;line-height:42px!important;font-size:22px!important}.leaflet-control-layers-toggle{width:42px!important;height:42px!important}.stat{font-size:13px}}
 .road-tile-library{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}.road-tile{min-width:0;text-align:center;background:#10151c;border:1px solid #34404d;border-radius:8px;padding:5px}.road-tile canvas{width:100%;aspect-ratio:1;display:block;border-radius:5px}.road-tile small{display:block;font-size:10px;color:#d8e0e8;margin-top:4px}.terrain-tools{align-items:center;gap:10px;flex-wrap:wrap}.terrain-smooth-label{display:flex;align-items:center;gap:8px;font-size:13px;color:#cbd5df}.terrain-smooth-label input{width:120px}.terrain-tools button{white-space:nowrap}</style></head><body>
 <header><div class="logo">PSX <span>GENERATION</span> / STUDIO</div><button id="homeBtn">⌂ Start</button></header>
 <main>
@@ -20,7 +21,11 @@
 <p>Die importierten Straßen werden hier als echte 3D-Fahrbahnflächen angezeigt. Mit einem Finger ziehen zum Drehen, mit zwei Fingern zoomen.</p>
 <div class="viewer-tools"><button id="viewReset">Ansicht zurücksetzen</button><button id="viewTop">Draufsicht</button><button id="view3d">3D-Perspektive</button></div>
 <div class="viewer-tools terrain-tools"><button id="generateTerrain" class="primary">⛰ Terrain generieren (BETA)</button><label class="terrain-smooth-label">Gelände glätten <input id="terrainSmooth" type="range" min="0" max="5" step="1" value="1"></label></div><div class="muted" id="terrainStatus">Beta: Höhenmodell wird für das markierte Gebiet geladen.</div>
-<div class="building-beta">
+<div class="building-beta forest-beta"><h3>🌲 Forest Tree Generator (BETA)</h3><p class="muted">Erkennt Waldflächen anhand der OpenStreetMap-Landnutzung und verteilt leichte Low-Poly-Bäume innerhalb der Waldpolygone.</p>
+<div class="toolbar"><button id="generateForest" class="primary">🌲 Wald erkennen & generieren</button><button id="clearForest">Wald entfernen</button></div>
+<div class="grid"><div><label>Baumdichte</label><input id="forestDensity" type="range" min="10" max="100" step="5" value="55"><span class="muted" id="forestDensityValue">55 %</span></div><div><label>Baumgröße</label><input id="forestScale" type="range" min="60" max="160" step="5" value="100"><span class="muted" id="forestScaleValue">100 %</span></div></div>
+<div class="grid"><div><label>Waldstil</label><select id="forestStyle"><option value="mixed">Gemischter Wald</option><option value="conifer">Nadelwald</option><option value="deciduous">Laubwald</option><option value="dead">Abgestorbener Wald</option></select></div><div><label>Max. Bäume</label><select id="forestLimit"><option value="500">500 – leicht</option><option value="1200" selected>1.200 – normal</option><option value="2500">2.500 – dicht</option></select></div></div>
+<div class="muted" id="forestStatus">Noch kein Wald generiert.</div></div><div class="building-beta">
  <h3>🏠 Gebäude-Generierung (BETA)</h3>
  <p class="muted">Erkennt Gebäudegrundrisse aus OpenStreetMap und erstellt einfache 3D-Häuser.</p>
  <div class="toolbar"><button id="generateBuildings" class="primary">Gebäude erkennen & generieren</button><button id="clearBuildings">Gebäude entfernen</button></div>
@@ -35,7 +40,13 @@
 <div class="stat"><b id="roadCount">0 Straßenabschnitte</b><div class="muted" id="roadStatus">Ziehe ein Rechteck auf der Karte, um den Bereich auszuwählen.</div></div>
 <div class="note">Die Karte zeigt eine Straßenkartenansicht ohne Satellitenfoto. Das grün markierte Rechteck definiert das Erfassungsgebiet. Mit „Straßen generieren“ werden die Straßenvektoren im Gebiet von mehreren Datenservern abgerufen, als Fahrbahnflächen nachgezeichnet und direkt als 3D-Modell dargestellt. Die 3D-Erzeugung läuft lokal im Browser. Das ist eine Vektordaten-Erfassung und keine KI-Pixelanalyse der gelben/weißen Kartenfarben; echte KI-Bilderkennung benötigt einen separaten Inferenzserver.</div>
 </section>
-<aside class="panel"><h2>Gebiet & Straßen</h2><label>Suchort</label><input id="placeInput" value="Katzenelnbogen, Deutschland"><label>Straßenbreite (m)</label><input id="roadWidth" type="number" value="5.5" min="1" max="35" step=".25">
+<aside class="panel"><h2>Gebiet & Straßen</h2><label>Suchort</label><input id="placeInput" value="Katzenelnbogen, Deutschland"><label>Straßenbreite (m)</label><input id="roadWidth" type="number" value="5.5" min="1" max="35" step=".25"><div class="road-filter-panel"><strong>Straßenfilter – was soll generiert werden?</strong><div class="road-filter-grid">
+<label><input type="checkbox" id="filterMain" checked> Hauptstraßen</label>
+<label><input type="checkbox" id="filterLocal" checked> Nebenstraßen / Wohnstraßen</label>
+<label><input type="checkbox" id="filterService" checked> Zufahrten / Service</label>
+<label><input type="checkbox" id="filterTracks"> Feld- und Wirtschaftswege</label>
+<label><input type="checkbox" id="filterFoot"> Fußwege / Radwege / Treppen</label>
+</div><div class="muted">Filter gelten für 3D-Vorschau und Export. Nach einer Änderung werden die geladenen Straßen neu aufgebaut.</div></div>
 <div class="grid"><div><label>PSX-Detail</label><select id="detail"><option value="low">PS1 niedrig</option><option value="mid" selected>PS1 mittel</option><option value="high">PS1 hoch</option></select></div><div><label>Oberfläche</label><select id="surface"><option value="asphalt">Deutscher Asphalt</option><option value="patch">Reparierter Asphalt</option><option value="concrete">Betonplatten</option><option value="cobble">Kopfsteinpflaster</option></select></div></div>
 <h2>Kurven & Straßenqualität</h2><label>Kurvenglättung</label><input id="roadSmooth" type="range" min="0" max="100" step="5" value="35"><div class="muted" id="roadSmoothValue">35 % · Vorschau aktiv</div><div class="note">Glättet harte Knicke in den importierten Linien. Die Vorschau im 3D-Viewer und der spätere Export verwenden dieselbe Einstellung.</div><h2>Straßenmodell-Bibliothek · 8 PSX-Tiles</h2><div id="roadTileLibrary" class="road-tile-library"></div><div class="note">Gerade, Kurven, T-, X-, Y-Kreuzung, Einmündung und Endstück.</div><h2>PSX-Textur</h2><canvas id="texPreview" width="128" height="128"></canvas><div class="grid"><div><label>Auflösung</label><select id="texSize"><option>32</option><option selected>64</option><option>128</option><option>256</option></select></div><div><label>Abnutzung</label><input id="wear" type="range" min="0" max="100" value="45"></div></div><label>Texturgröße / Musterlänge</label><input id="roadTexScale" type="range" min="4" max="32" step="1" value="14"><div class="muted" id="roadTexScaleValue">14 m pro Texturmuster</div><button id="regenTexture">Textur neu erzeugen</button>
 <h2>KI-Erkennung (optional)</h2><label>Eigener KI-Endpoint HTTPS</label><input id="roadAiUrl" placeholder="https://server.example/analyze-roads"><button id="runRoadAi">KI-Straßenerkennung starten</button><div class="muted" id="roadAiStatus">Nicht verbunden. Ohne Endpoint bleibt OSM-Erfassung verfügbar.</div>
@@ -60,7 +71,7 @@ let tileFallbackUsed=false;
 appleRoads.on('tileerror',()=>{if(tileFallbackUsed)return;tileFallbackUsed=true;map.removeLayer(appleRoads);osmFallback.addTo(map);});
 appleRoads.addTo(map);
 
-let area=null,areaRect=null,areaPolygon=null,roads=[],roadLayers=L.featureGroup().addTo(map),rectangleDrawer=null,polygonDrawer=null;
+let area=null,areaRect=null,areaPolygon=null,roads=[],allRoads=[],roadLayers=L.featureGroup().addTo(map),rectangleDrawer=null,polygonDrawer=null;
 let mobileCornerMode=false,polygonTapMode=false,polygonPoints=[],polygonMarkers=[];let firstCorner=null,secondCorner=null,cornerMarker=null,secondMarker=null;
 const isTouchLayout=()=>window.matchMedia('(pointer:coarse)').matches||window.innerWidth<=760;
 function finishArea(bounds,layer,polygon){
@@ -108,6 +119,21 @@ function parseOSMWidth(value){
  const metres=raw.includes('ft')||raw.includes("'")?n*.3048:n;
  return metres>=1&&metres<=40?metres:null;
 }
+function roadCategory(highway){
+ if(['motorway','trunk','primary','secondary','tertiary','motorway_link','trunk_link','primary_link','secondary_link','tertiary_link'].includes(highway))return 'main';
+ if(['residential','unclassified','living_street','road'].includes(highway))return 'local';
+ if(['service'].includes(highway))return 'service';
+ if(['track'].includes(highway))return 'tracks';
+ if(['footway','path','cycleway','steps','pedestrian','bridleway'].includes(highway))return 'foot';
+ return 'local';
+}
+function roadAllowed(r){const c=roadCategory(r.highway||'road');return c==='main'?$('filterMain').checked:c==='local'?$('filterLocal').checked:c==='service'?$('filterService').checked:c==='tracks'?$('filterTracks').checked:$('filterFoot').checked}
+function applyRoadFilters(){
+ roads=allRoads.filter(roadAllowed).flatMap(clipRoadToSelection);
+ drawRoads();
+ status(roads.length+' von '+allRoads.length+' Straßenabschnitten aktiv. Filter wirken auf Vorschau und Export.');
+}
+['filterMain','filterLocal','filterService','filterTracks','filterFoot'].forEach(id=>$(id).addEventListener('change',()=>{if(allRoads.length)applyRoadFilters()}));
 function roadWidthFor(tags){
  const explicit=parseOSMWidth(tags.width||tags.est_width);
  if(explicit)return explicit;
@@ -181,7 +207,7 @@ async function loadRoadsForArea(){
     const tags={};Array.from(w.children).forEach(ch=>{if(ch.tagName==='tag')tags[ch.getAttribute('k')]=ch.getAttribute('v')});
     if(!tags.highway)return;
     const pts=Array.from(w.children).filter(ch=>ch.tagName==='nd').map(n=>nodes.get(n.getAttribute('ref'))).filter(Boolean);
-    if(pts.length>1)found.push({id:w.getAttribute('id'),name:tags.name||tags.highway,highway:tags.highway,width:roadWidthFor(tags),widthSource:(tags.width||tags.est_width)?'OSM width':(tags.lanes?'lane count':'road class estimate'),lanes:tags.lanes||null,points:pts});
+    if(pts.length>1)found.push({id:w.getAttribute('id'),name:tags.name||tags.highway,highway:tags.highway,tags, width:roadWidthFor(tags),widthSource:(tags.width||tags.est_width)?'OSM width':(tags.lanes?'lane count':'road class estimate'),lanes:tags.lanes||null,points:pts});
    });
    source='OpenStreetMap API';
   }catch(osmError){
@@ -199,7 +225,7 @@ async function loadRoadsForArea(){
      let response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'data='+encodeURIComponent(query),signal:c.signal,cache:'no-store'});
      if(!response.ok)throw Error('HTTP '+response.status);
      const json=await response.json();
-     found=(json.elements||[]).filter(x=>x.type==='way'&&x.geometry?.length>1).map(x=>({id:x.id,name:x.tags?.name||x.tags?.highway||'Straße',highway:x.tags?.highway||'road',width:roadWidthFor(x.tags||{}),widthSource:(x.tags?.width||x.tags?.est_width)?'OSM width':(x.tags?.lanes?'lane count':'road class estimate'),lanes:x.tags?.lanes||null,points:x.geometry.map(p=>[Number(p.lat),Number(p.lon)])}));
+     found=(json.elements||[]).filter(x=>x.type==='way'&&x.geometry?.length>1).map(x=>({id:x.id,name:x.tags?.name||x.tags?.highway||'Straße',highway:x.tags?.highway||'road',tags:x.tags||{},width:roadWidthFor(x.tags||{}),widthSource:(x.tags?.width||x.tags?.est_width)?'OSM width':(x.tags?.lanes?'lane count':'road class estimate'),lanes:x.tags?.lanes||null,points:x.geometry.map(p=>[Number(p.lat),Number(p.lon)])}));
      if(found.length){source='Overpass';break}
      lastError='Keine Straßen im gewählten Gebiet';
     }catch(err){lastError=err.name==='AbortError'?'Zeitüberschreitung':err.message}
@@ -207,7 +233,7 @@ async function loadRoadsForArea(){
    }
    if(!found.length)throw Error('Straßendaten konnten nicht geladen werden: '+lastError+'. Bitte erneut versuchen oder das Gebiet kleiner wählen.');
   }
-  const clipped=found.flatMap(clipRoadToSelection);roads=clipped;drawRoads();
+  allRoads=found;const clipped=found.filter(roadAllowed).flatMap(clipRoadToSelection);roads=clipped;drawRoads();
   status(clipped.length+' Straßenabschnitte innerhalb der grünen Auswahl über '+source+' geladen. Außerhalb liegende Straßenstücke wurden abgeschnitten.');
   $('view3dStatus').textContent='3D-Modell bereit · '+found.length+' Straßen';
  }catch(e){
@@ -429,6 +455,67 @@ function renderRoad3D(){
  $('view3dStatus').textContent=roads.length?roads.length+' Straßenabschnitte · '+junctionList.length+' Kreuzungspunkte erkannt'+(terrainData?' · Terrain aktiv':'')+' · PSX-Textur aktiv':'Noch keine Straßen geladen';
  renderBuildings3D();
 }
+
+
+// --- Low-poly forest generator: OSM woodland polygons + instanced meshes ---
+let forestGroup3d=null,forestPolygons=[],forestBusy=false;
+function clearForest(){
+ if(forestGroup3d&&scene3d){scene3d.remove(forestGroup3d);forestGroup3d.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()});forestGroup3d=null}
+ forestPolygons=[];$('forestStatus').textContent='Wald entfernt.';
+}
+function forestPointInPoly(lat,lon,poly){
+ let inside=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if(((a[1]>lon)!==(b[1]>lon))&&(lat<(b[0]-a[0])*(lon-a[1])/(b[1]-a[1]||1e-12)+a[0]))inside=!inside}return inside;
+}
+function makeForestGeometry(kind){
+ const trunk=new THREE.CylinderGeometry(.13,.22,2.1,5,1),crown=kind==='conifer'?new THREE.ConeGeometry(1.05,3.8,6,2):kind==='dead'?new THREE.IcosahedronGeometry(1.25,0):new THREE.IcosahedronGeometry(1.35,1);
+ crown.translate(0,2.55,0);trunk.translate(0,1.05,0);
+ return {trunk,crown};
+}
+function generateForestMeshes(){
+ if(!threeReady||!scene3d)return;
+ if(forestGroup3d)clearForest();
+ forestGroup3d=new THREE.Group();forestGroup3d.name='PSX Low Poly Forest';
+ const origin=area?area.getCenter():map.getCenter(),style=$('forestStyle').value,scale=Number($('forestScale').value)/100;
+ const max=Number($('forestLimit').value),density=Number($('forestDensity').value)/100;
+ const kinds=style==='mixed'?['conifer','deciduous','deciduous','conifer','dead']:style==='dead'?['dead']:[style];
+ const batches=new Map();let total=0,seed=73421;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+ const sample=[];
+ for(const poly of forestPolygons){
+  if(poly.length<4)continue;const lats=poly.map(p=>p[0]),lons=poly.map(p=>p[1]),minLat=Math.min(...lats),maxLat=Math.max(...lats),minLon=Math.min(...lons),maxLon=Math.max(...lons);
+  const areaM=Math.max(1,(maxLat-minLat)*110540*(maxLon-minLon)*111320*Math.cos(origin.lat*Math.PI/180));
+  const count=Math.min(max-total,Math.max(3,Math.floor(areaM/125*density)));
+  let accepted=0,tries=0;while(accepted<count&&tries<count*18){tries++;const lat=minLat+rnd()*(maxLat-minLat),lon=minLon+rnd()*(maxLon-minLon);if(!forestPointInPoly(lat,lon,poly)||!buildingInsideSelection(lat,lon))continue;sample.push({lat,lon,kind:kinds[Math.floor(rnd()*kinds.length)],scale:(.72+rnd()*.62)*scale,rotation:rnd()*Math.PI*2});accepted++}total+=accepted;if(total>=max)break;
+ }
+ const keys=[...new Set(sample.map(x=>x.kind))];
+ keys.forEach(kind=>{
+  const list=sample.filter(x=>x.kind===kind),geo=makeForestGeometry(kind);
+  const trunkMat=new THREE.MeshStandardMaterial({color:kind==='dead'?0x51483e:0x59432f,roughness:1}),crownMat=new THREE.MeshStandardMaterial({color:kind==='conifer'?0x294a36:kind==='dead'?0x62584d:0x456b3d,roughness:1,flatShading:true});
+  const trunks=new THREE.InstancedMesh(geo.trunk,trunkMat,list.length),crowns=new THREE.InstancedMesh(geo.crown,crownMat,list.length),dummy=new THREE.Object3D();
+  list.forEach((tree,i)=>{const p=localXY(tree.lat,tree.lon,origin),e=terrainHeightAt(tree.lat,tree.lon);dummy.position.set(p[0],e, -p[1]);dummy.rotation.y=tree.rotation;dummy.scale.setScalar(tree.scale);dummy.updateMatrix();trunks.setMatrixAt(i,dummy.matrix);dummy.position.y+=2.05*tree.scale;dummy.updateMatrix();crowns.setMatrixAt(i,dummy.matrix)});
+  trunks.instanceMatrix.needsUpdate=true;crowns.instanceMatrix.needsUpdate=true;forestGroup3d.add(trunks,crowns);
+ });
+ scene3d.add(forestGroup3d);$('forestStatus').textContent=total+' Low-Poly-Bäume aus '+forestPolygons.length+' Waldflächen generiert · Instanced Rendering aktiv.';
+}
+async function loadForest(){
+ if(!area){alert('Bitte zuerst ein Gebiet markieren.');return}if(forestBusy)return;
+ forestBusy=true;$('generateForest').disabled=true;$('forestStatus').textContent='Waldflächen werden aus OpenStreetMap geladen …';
+ const b=area.toBBoxString().split(',').map(Number),south=b[1],west=b[0],north=b[3],east=b[2];
+ const query='[out:json][timeout:25];(way["landuse"="forest"]('+south+','+west+','+north+','+east+');way["natural"="wood"]('+south+','+west+','+north+','+east+'););out geom;';
+ const endpoints=['https://overpass.kumi.systems/api/interpreter','https://overpass-api.de/api/interpreter'];let error='Keine Antwort';
+ try{
+  let data=null;for(const endpoint of endpoints){const c=new AbortController(),t=setTimeout(()=>c.abort(),30000);try{const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'data='+encodeURIComponent(query),signal:c.signal,cache:'no-store'});if(!response.ok)throw Error('HTTP '+response.status);data=await response.json();break}catch(e){error=e.name==='AbortError'?'Zeitüberschreitung':e.message}finally{clearTimeout(t)}}
+  if(!data)throw Error(error);
+  forestPolygons=(data.elements||[]).filter(x=>x.type==='way'&&x.geometry?.length>=4).map(x=>x.geometry.map(p=>[Number(p.lat),Number(p.lon)])).filter(poly=>poly.some(p=>buildingInsideSelection(p[0],p[1])));
+  if(!forestPolygons.length)throw Error('Keine kartierten Waldflächen im Auswahlgebiet gefunden.');
+  generateForestMeshes();
+ }catch(e){$('forestStatus').textContent='Waldimport fehlgeschlagen: '+e.message;console.error('Forest generation',e)}
+ finally{forestBusy=false;$('generateForest').disabled=false}
+}
+$('generateForest').onclick=loadForest;$('clearForest').onclick=clearForest;
+$('forestDensity').oninput=()=>{$('forestDensityValue').textContent=$('forestDensity').value+' %';if(forestPolygons.length)generateForestMeshes()};
+$('forestScale').oninput=()=>{$('forestScaleValue').textContent=$('forestScale').value+' %';if(forestPolygons.length)generateForestMeshes()};
+$('forestStyle').onchange=()=>{if(forestPolygons.length)generateForestMeshes()};
+$('forestLimit').onchange=()=>{if(forestPolygons.length)generateForestMeshes()};
 
 let buildings=[];
 function buildingInsideSelection(lat,lon){
