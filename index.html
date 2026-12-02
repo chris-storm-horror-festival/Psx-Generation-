@@ -14,7 +14,7 @@
 </div><div class="note">Startgebiet: Katzenelnbogen, Rheinland-Pfalz. Du kannst im Straßengenerator jederzeit andere Orte suchen.</div>
 </section>
 <section id="roadApp" class="hidden"><div class="layout"><section class="panel"><h1>Straßengenerator</h1><p>Auf dem Handy: Tippe auf „Bereich auswählen“, dann auf zwei gegenüberliegende Ecken der Karte. Auf dem PC kannst du das Rechteck ziehen.</p>
-<div class="toolbar"><button id="areaMode" class="active">▧ Bereich auswählen</button><button id="detectRoads" class="primary">Straßen generieren</button><button id="clearRoads">Straßen löschen</button><button id="searchPlace">Ort suchen</button></div>
+<div class="toolbar"><button id="areaMode" class="active">▧ Rechteck</button><button id="polygonMode">⬡ Freiform</button><button id="finishPolygon" class="hidden">Form abschließen</button><button id="detectRoads" class="primary">Straßen generieren</button><button id="clearRoads">Straßen löschen</button><button id="searchPlace">Ort suchen</button></div>
 <div class="mapbox"><div id="map"></div></div>
 <h2>3D-Ansicht der Straßen</h2>
 <p>Die importierten Straßen werden hier als echte 3D-Fahrbahnflächen angezeigt. Mit einem Finger ziehen zum Drehen, mit zwei Fingern zoomen.</p>
@@ -49,13 +49,39 @@ let tileFallbackUsed=false;
 appleRoads.on('tileerror',()=>{if(tileFallbackUsed)return;tileFallbackUsed=true;map.removeLayer(appleRoads);osmFallback.addTo(map);});
 appleRoads.addTo(map);
 
-let area=null,areaRect=null,roads=[],roadLayers=L.featureGroup().addTo(map),rectangleDrawer=null;
-let mobileCornerMode=false,firstCorner=null,cornerMarker=null,secondMarker=null;
+let area=null,areaRect=null,areaPolygon=null,roads=[],roadLayers=L.featureGroup().addTo(map),rectangleDrawer=null,polygonDrawer=null;
+let mobileCornerMode=false,polygonTapMode=false,polygonPoints=[],polygonMarkers=[];let firstCorner=null,cornerMarker=null,secondMarker=null;
 const isTouchLayout=()=>window.matchMedia('(pointer:coarse)').matches||window.innerWidth<=760;
-function finishArea(bounds,layer){area=bounds;if(areaRect)map.removeLayer(areaRect);areaRect=layer||L.rectangle(bounds,{color:'#baff45',weight:3,fillOpacity:.10});if(!map.hasLayer(areaRect))areaRect.addTo(map);mobileCornerMode=false;firstCorner=null;if(cornerMarker){map.removeLayer(cornerMarker);cornerMarker=null}if(secondMarker){map.removeLayer(secondMarker);secondMarker=null}$('areaMode').classList.remove('active');$('areaMode').textContent='▧ Bereich neu auswählen';status('Gebiet markiert. Tippe jetzt auf „Straßen generieren“, um die Straßen abzurufen.');}
-$('areaMode').onclick=()=>{if(rectangleDrawer)rectangleDrawer.disable();if(isTouchLayout()){mobileCornerMode=true;firstCorner=null;if(cornerMarker){map.removeLayer(cornerMarker);cornerMarker=null}if(secondMarker){map.removeLayer(secondMarker);secondMarker=null}$('areaMode').classList.add('active');$('areaMode').textContent='1. Ecke auf Karte tippen';status('Schritt 1 von 2: Tippe auf die erste Ecke deines gewünschten Gebiets. Du kannst die Karte vorher mit einem Finger verschieben und zoomen.')}else{rectangleDrawer=new L.Draw.Rectangle(map,{shapeOptions:{color:'#baff45',weight:3,fillOpacity:.10}});rectangleDrawer.enable();$('areaMode').classList.add('active');status('Ziehe ein Rechteck über den gewünschten Kartenausschnitt.')}};
-map.on('click',e=>{if(!mobileCornerMode)return;if(!firstCorner){firstCorner=e.latlng;cornerMarker=L.circleMarker(firstCorner,{radius:8,color:'#101509',weight:3,fillColor:'#baff45',fillOpacity:1}).addTo(map);$('areaMode').textContent='2. Ecke auf Karte tippen';status('Schritt 2 von 2: Tippe jetzt auf die gegenüberliegende Ecke.');return}secondMarker=L.circleMarker(e.latlng,{radius:8,color:'#101509',weight:3,fillColor:'#baff45',fillOpacity:1}).addTo(map);const bounds=L.latLngBounds(firstCorner,e.latlng);const rect=L.rectangle(bounds,{color:'#baff45',weight:3,fillOpacity:.10});finishArea(bounds,rect)});
-map.on(L.Draw.Event.CREATED,e=>finishArea(e.layer.getBounds(),e.layer));
+function finishArea(bounds,layer,polygon){
+ area=bounds;areaPolygon=(polygon||bounds.getSouthWest()&&[bounds.getSouthWest(),L.latLng(bounds.getSouthWest().lat,bounds.getNorthEast().lng),bounds.getNorthEast(),L.latLng(bounds.getNorthEast().lat,bounds.getSouthWest().lng)]).map(p=>[p.lat,p.lng]);
+ if(areaRect)map.removeLayer(areaRect);areaRect=layer||L.rectangle(bounds,{color:'#baff45',weight:3,fillOpacity:.10});if(!map.hasLayer(areaRect))areaRect.addTo(map);
+ mobileCornerMode=false;polygonTapMode=false;polygonPoints=[];polygonMarkers.forEach(m=>map.removeLayer(m));polygonMarkers=[];
+ if(firstCorner){firstCorner=null}if(cornerMarker){map.removeLayer(cornerMarker);cornerMarker=null}if(secondMarker){map.removeLayer(secondMarker);secondMarker=null}
+ $('finishPolygon').classList.add('hidden');$('areaMode').classList.remove('active');$('polygonMode').classList.remove('active');
+ $('areaMode').textContent='▧ Rechteck neu';$('polygonMode').textContent='⬡ Freiform neu';
+ status('Auswahl gespeichert. Straßen werden exakt auf die grüne Form begrenzt.');
+}
+$('areaMode').onclick=()=>{
+ if(rectangleDrawer)rectangleDrawer.disable();if(polygonDrawer)polygonDrawer.disable();polygonTapMode=false;$('finishPolygon').classList.add('hidden');
+ if(isTouchLayout()){mobileCornerMode=true;firstCorner=null;$('areaMode').classList.add('active');$('polygonMode').classList.remove('active');$('areaMode').textContent='1. Ecke antippen';status('Tippe zwei gegenüberliegende Ecken für ein Rechteck.')}
+ else{rectangleDrawer=new L.Draw.Rectangle(map,{shapeOptions:{color:'#baff45',weight:3,fillOpacity:.10}});rectangleDrawer.enable();$('areaMode').classList.add('active');$('polygonMode').classList.remove('active');status('Ziehe ein Rechteck über den gewünschten Bereich.')}
+};
+$('polygonMode').onclick=()=>{
+ if(rectangleDrawer)rectangleDrawer.disable();if(polygonDrawer)polygonDrawer.disable();mobileCornerMode=false;firstCorner=null;
+ if(isTouchLayout()){polygonTapMode=true;polygonPoints=[];polygonMarkers.forEach(m=>map.removeLayer(m));polygonMarkers=[];$('finishPolygon').classList.remove('hidden');$('polygonMode').classList.add('active');$('areaMode').classList.remove('active');status('Tippe mehrere Eckpunkte auf der Karte. Schließe die Form anschließend mit „Form abschließen“.')}
+ else{polygonDrawer=new L.Draw.Polygon(map,{allowIntersection:false,showArea:true,shapeOptions:{color:'#baff45',weight:3,fillOpacity:.10}});polygonDrawer.enable();$('polygonMode').classList.add('active');$('areaMode').classList.remove('active');status('Zeichne eine freie Fläche mit mehreren Punkten und schließe das Polygon.')}
+};
+$('finishPolygon').onclick=()=>{
+ if(polygonPoints.length<3){status('Bitte mindestens drei Punkte setzen.');return}
+ const layer=L.polygon(polygonPoints,{color:'#baff45',weight:3,fillOpacity:.10});finishArea(layer.getBounds(),layer,polygonPoints);
+};
+map.on('click',e=>{
+ if(polygonTapMode){polygonPoints.push(e.latlng);const m=L.circleMarker(e.latlng,{radius:5,color:'#101509',weight:2,fillColor:'#baff45',fillOpacity:1}).addTo(map);polygonMarkers.push(m);if(polygonPoints.length>=2){let preview=polygonPoints.map(p=>[p.lat,p.lng]);if(window._polygonPreview)map.removeLayer(window._polygonPreview);window._polygonPreview=L.polyline(preview,{color:'#baff45',weight:3,dashArray:'6 5'}).addTo(map)}status(polygonPoints.length+' Eckpunkte gesetzt. Noch Punkte hinzufügen oder Form abschließen.');return}
+ if(!mobileCornerMode)return;
+ if(!firstCorner){firstCorner=e.latlng;cornerMarker=L.circleMarker(firstCorner,{radius:8,color:'#101509',weight:3,fillColor:'#baff45',fillOpacity:1}).addTo(map);$('areaMode').textContent='2. Ecke antippen';return}
+ secondCorner=e.latlng;const bounds=L.latLngBounds(firstCorner,e.latlng);const rect=L.rectangle(bounds,{color:'#baff45',weight:3,fillOpacity:.10});finishArea(bounds,rect);
+});
+map.on(L.Draw.Event.CREATED,e=>{const layer=e.layer;const pts=layer instanceof L.Polygon?layer.getLatLngs()[0]:null;finishArea(layer.getBounds(),layer,pts)});
 function status(s){$('roadStatus').textContent=s}
 function parseOSMWidth(value){
  if(!value)return null;
@@ -79,6 +105,40 @@ function roadWidthFor(tags){
   pedestrian:3.2,cycleway:2,steps:1.4
  };
  return defaults[highway]||Math.max(2,Math.min(8,Number($('roadWidth').value)||5.2));
+}
+function pointInsideSelection(point,poly){
+ let x=point[1],y=point[0],inside=false;
+ for(let i=0,j=poly.length-1;i<poly.length;j=i++){
+  const xi=poly[i][1],yi=poly[i][0],xj=poly[j][1],yj=poly[j][0];
+  const hit=((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi||1e-12)+xi);if(hit)inside=!inside;
+ }return inside;
+}
+function clipRoadToSelection(road){
+ const poly=areaPolygon;if(!poly||poly.length<3)return [road];
+ const fragments=[];let current=[];
+ const cross=(a,b,c)=> (b[1]-a[1])*(c[0]-a[0])-(b[0]-a[0])*(c[1]-a[1]);
+ for(let i=1;i<road.points.length;i++){
+  const a=road.points[i-1],b=road.points[i],ts=[0,1];
+  for(let j=0;j<poly.length;j++){
+   const c=poly[j],d=poly[(j+1)%poly.length],den=(b[0]-a[0])*(d[1]-c[1])-(b[1]-a[1])*(d[0]-c[0]);
+   if(Math.abs(den)<1e-12)continue;
+   const t=((c[0]-a[0])*(d[1]-c[1])-(c[1]-a[1])*(d[0]-c[0]))/den;
+   const u=((c[0]-a[0])*(b[1]-a[1])-(c[1]-a[1])*(b[0]-a[0]))/den;
+   if(t>1e-9&&t<1-1e-9&&u>=0&&u<=1)ts.push(t);
+  }
+  ts.sort((x,y)=>x-y);
+  for(let k=1;k<ts.length;k++){
+   const t0=ts[k-1],t1=ts[k],mid=(t0+t1)/2;
+   const p=[a[0]+(b[0]-a[0])*t0,a[1]+(b[1]-a[1])*t0],q=[a[0]+(b[0]-a[0])*t1,a[1]+(b[1]-a[1])*t1],m=[a[0]+(b[0]-a[0])*mid,a[1]+(b[1]-a[1])*mid];
+   if(pointInsideSelection(m,poly)){
+    if(!current.length)current.push(p);
+    else if(Math.abs(current[current.length-1][0]-p[0])>1e-9||Math.abs(current[current.length-1][1]-p[1])>1e-9){if(current.length>1)fragments.push({...road,points:current});current=[p]}
+    current.push(q);
+   }else if(current.length>1){fragments.push({...road,points:current});current=[]}
+  }
+ }
+ if(current.length>1)fragments.push({...road,points:current});
+ return fragments;
 }
 async function loadRoadsForArea(){
  if(!area){status('Bitte zuerst ein Gebiet grün markieren.');return}
@@ -129,8 +189,8 @@ async function loadRoadsForArea(){
    }
    if(!found.length)throw Error('Straßendaten konnten nicht geladen werden: '+lastError+'. Bitte erneut versuchen oder das Gebiet kleiner wählen.');
   }
-  roads=found;drawRoads();
-  status(found.length+' Straßenabschnitte über '+source+' geladen und als 3D-Fahrbahnflächen aufgebaut.');
+  const clipped=found.flatMap(clipRoadToSelection);roads=clipped;drawRoads();
+  status(clipped.length+' Straßenabschnitte innerhalb der grünen Auswahl über '+source+' geladen. Außerhalb liegende Straßenstücke wurden abgeschnitten.');
   $('view3dStatus').textContent='3D-Modell bereit · '+found.length+' Straßen';
  }catch(e){
   console.error('Road generation failed',e);
