@@ -329,23 +329,15 @@ function buildTexturedOBJ(){
  roads.forEach(road=>{
   const pts=roadMeshPoints(road).map(p=>localXY(p[0],p[1],origin));if(pts.length<2)return;
   const half=(Number(road.width)||Number($('roadWidth').value)||5.5)/2,texLength=Math.max(4,Number($('roadTexScale')?.value)||14);
-  let distance=0;
+  let distance=0;const left=[],right=[];
   const vertex=(x,y,z,u,v)=>{verts.push([x,y,z]);uvs.push([u,v]);return verts.length};
-  for(let i=0;i<pts.length-1;i++){
-   const a=pts[i],b=pts[i+1],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len<.02)continue;
-   const nx=-dz/len*half,nz=dx/len*half;
-   const v0=vertex(a[0]+nx,.08,a[1]+nz,0,distance/texLength);
-   const v1=vertex(a[0]-nx,.08,a[1]-nz,1,distance/texLength);
-   const v2=vertex(b[0]+nx,.08,b[1]+nz,0,(distance+len)/texLength);
-   const v3=vertex(b[0]-nx,.08,b[1]-nz,1,(distance+len)/texLength);
-   faces.push([v0,v1,v2],[v1,v3,v2]);distance+=len;
+  for(let i=0;i<pts.length;i++){
+   const off=roadRibbonOffset(pts,i,half),p=pts[i];
+   if(i>0)distance+=Math.hypot(p[0]-pts[i-1][0],p[1]-pts[i-1][1]);
+   left.push(vertex(p[0]+off[0],.08,p[1]+off[1],0,distance/texLength));
+   right.push(vertex(p[0]-off[0],.08,p[1]-off[1],1,distance/texLength));
+   if(i>0){const a=left[i-1],b=right[i-1],d=left[i],e=right[i];faces.push([a,b,d],[b,e,d])}
   }
-  const sides=8;
-  pts.forEach(p=>{
-   const center=vertex(p[0],.081,p[1],.5,.5),ring=[];
-   for(let s=0;s<sides;s++){const a=s/sides*Math.PI*2;ring.push(vertex(p[0]+Math.cos(a)*half,.081,p[1]+Math.sin(a)*half,.5+.5*Math.cos(a),.5+.5*Math.sin(a)))}
-   for(let s=0;s<sides;s++)faces.push([center,ring[s],ring[(s+1)%sides]]);
-  });
  });
 
  const lines=['# PSX Generation Studio textured road mesh','mtllib psx_roads.mtl','o PSX_Road_Network'];
@@ -411,30 +403,27 @@ function renderRoad3D(){
  const junctionList=roadJunctions();
  roads.forEach(r=>{
   const smoothGeo=roadMeshPoints(r),pts=smoothGeo.map(p=>localXY(p[0],p[1],origin));if(pts.length<2)return;
-  const positions=[],uvs=[],indices=[];let distance=0;
   const half=(Number(r.width)||5.5)/2,texLength=Math.max(4,Number($('roadTexScale')?.value)||14);
-  const vertex=(x,y,z,u,v)=>{positions.push(x,y,z);uvs.push(u,v);return positions.length/3-1};
-  for(let i=0;i<pts.length-1;i++){
-   const a=pts[i],b=pts[i+1],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len<.02)continue;
-   const nx=-dz/len*half,nz=dx/len*half;
-   const yA=.08+terrainHeightAt(smoothGeo[i][0],smoothGeo[i][1]),yB=.08+terrainHeightAt(smoothGeo[i+1][0],smoothGeo[i+1][1]);
-   const v0=vertex(a[0]+nx,yA,-(a[1]+nz),0,distance/texLength);
-   const v1=vertex(a[0]-nx,yA,-(a[1]-nz),1,distance/texLength);
-   const v2=vertex(b[0]+nx,yB,-(b[1]+nz),0,(distance+len)/texLength);
-   const v3=vertex(b[0]-nx,yB,-(b[1]-nz),1,(distance+len)/texLength);
-   indices.push(v0,v1,v2,v1,v3,v2);distance+=len;
+  const positions=[],uvs=[],indices=[],offsets=[];
+  let distance=0;
+  // One continuous left/right edge per source point. This avoids segment seams and circular UV smears.
+  for(let i=0;i<pts.length;i++){
+   const off=roadRibbonOffset(pts,i,half);
+   offsets.push(off);
+   if(i>0)distance+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);
+   const p=pts[i],geo=smoothGeo[i],y=.08+terrainHeightAt(geo[0],geo[1]),v=distance/texLength;
+   positions.push(p[0]+off[0],y,-(p[1]+off[1]));
+   positions.push(p[0]-off[0],y,-(p[1]-off[1]));
+   uvs.push(0,v,1,v);
+   if(i>0){const k=i*2;indices.push(k-2,k-1,k,k-1,k+1,k)}
   }
-  // Small circular joins remove spikes at bends and keep the ribbon visually continuous.
-  const sides=8;
-  pts.forEach((p,i)=>{
-   const y=.081+terrainHeightAt(smoothGeo[i][0],smoothGeo[i][1]),center=vertex(p[0],y,-p[1],.5,distance/texLength),ring=[];
-   for(let s=0;s<sides;s++){const a=s/sides*Math.PI*2;ring.push(vertex(p[0]+Math.cos(a)*half,y,-(p[1]+Math.sin(a)*half),.5+.5*Math.cos(a),distance/texLength+.5*Math.sin(a)))}
-   for(let s=0;s<sides;s++)indices.push(center,ring[s],ring[(s+1)%sides]);
-  });
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));g.setIndex(indices);g.computeVertexNormals();
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
+  g.setIndex(indices);g.computeVertexNormals();
   const roadMat=mat.clone();roadMat.polygonOffset=true;roadMat.polygonOffsetFactor=-1;roadMat.polygonOffsetUnits=-1;
-  const mesh=new THREE.Mesh(g,roadMat);mesh.receiveShadow=true;mesh.renderOrder=roadGroup3d.children.length+1;roadGroup3d.add(mesh);
-  pts.forEach(p=>{minX=Math.min(minX,p[0]-half);maxX=Math.max(maxX,p[0]+half);minZ=Math.min(minZ,p[1]-half);maxZ=Math.max(maxZ,p[1]+half)});
+  const mesh=new THREE.Mesh(g,roadMat);mesh.receiveShadow=false;mesh.renderOrder=roadGroup3d.children.length+1;roadGroup3d.add(mesh);
+  pts.forEach((p,i)=>{const off=offsets[i];minX=Math.min(minX,p[0]-Math.abs(off[0]),p[0]+Math.abs(off[0]));maxX=Math.max(maxX,p[0]-Math.abs(off[0]),p[0]+Math.abs(off[0]));minZ=Math.min(minZ,p[1]-Math.abs(off[1]),p[1]+Math.abs(off[1]));maxZ=Math.max(maxZ,p[1]-Math.abs(off[1]),p[1]+Math.abs(off[1]))});
  });
  if(terrainData){const {bounds,width,height,values}=terrainData,positions=[],uvs=[],indices=[];for(let y=0;y<height;y++)for(let x=0;x<width;x++){const lat=bounds.north-(bounds.north-bounds.south)*y/(height-1),lon=bounds.west+(bounds.east-bounds.west)*x/(width-1),p=localXY(lat,lon,origin),elev=values[y*width+x]-terrainData.min;positions.push(p[0],elev-.04,-p[1]);uvs.push(x/(width-1),y/(height-1));minX=Math.min(minX,p[0]);maxX=Math.max(maxX,p[0]);minZ=Math.min(minZ,p[1]);maxZ=Math.max(maxZ,p[1])}for(let y=0;y<height-1;y++)for(let x=0;x<width-1;x++){const a=y*width+x,b=a+1,c=a+width,d=c+1;indices.push(a,c,b,b,c,d)}const tg=new THREE.BufferGeometry();tg.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));tg.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));tg.setIndex(indices);tg.computeVertexNormals();const tm=new THREE.Mesh(tg,new THREE.MeshStandardMaterial({color:0x71805a,roughness:1,side:THREE.DoubleSide}));tm.receiveShadow=true;tm.renderOrder=-5;roadGroup3d.add(tm)}
  if(roads.length&&Number.isFinite(minX)){target3d.set((minX+maxX)/2,0,-(minZ+maxZ)/2);distance3d=Math.max(20,Math.max(maxX-minX,maxZ-minZ)*1.3);updateCamera3D()}
@@ -744,7 +733,7 @@ $('exportJson').onclick=()=>{let data={format:'PSX Generation Studio',version:'0
 function makeRoadTile(type,size=128){const c=document.createElement('canvas');c.width=c.height=size;const g=c.getContext('2d'),n=size;let seed=type.split('').reduce((a,ch)=>a+ch.charCodeAt(0),1729);const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};g.fillStyle='#34383a';g.fillRect(0,0,n,n);for(let i=0;i<n*n*.3;i++){let v=35+Math.floor(rnd()*35);g.fillStyle='rgba('+v+','+v+','+v+','+(.12+rnd()*.22)+')';g.fillRect(rnd()*n,rnd()*n,1+rnd()*2,1+rnd()*2)}g.strokeStyle='#e7e7e2';g.lineWidth=3.2;const dash=(x1,y1,x2,y2)=>{let dx=x2-x1,dy=y2-y1,len=Math.hypot(dx,dy),count=Math.max(1,Math.floor(len/24));for(let i=0;i<count;i+=2){g.beginPath();g.moveTo(x1+dx*i/count,y1+dy*i/count);g.lineTo(x1+dx*Math.min(1,(i+1)/count),y1+dy*Math.min(1,(i+1)/count));g.stroke()}};if(['straight','curveL','curveR','end'].includes(type)){g.beginPath();g.moveTo(n*.12,0);g.lineTo(n*.12,n);g.moveTo(n*.88,0);g.lineTo(n*.88,n);g.stroke()}if(type==='straight')dash(n/2,0,n/2,n);if(type==='curveL'||type==='curveR'){let d=type==='curveL'?1:-1;g.beginPath();g.moveTo(n*.5,0);g.bezierCurveTo(n*.5,n*.48,n*(.5+d*.38),n*.5,n*(.5+d*.38),n);g.stroke();dash(n*.5,0,n*(.5+d*.38),n)}if(['tee','cross','y','branch'].includes(type)){g.beginPath();if(type==='tee'){g.moveTo(n*.12,n*.22);g.lineTo(n*.88,n*.22);g.moveTo(n*.5,n*.22);g.lineTo(n*.5,n)}else if(type==='cross'){g.moveTo(n*.12,n*.5);g.lineTo(n*.88,n*.5);g.moveTo(n*.5,n*.12);g.lineTo(n*.5,n*.88)}else{g.moveTo(n*.5,n);g.lineTo(n*.5,n*.52);g.lineTo(n*.2,n*.15);g.moveTo(n*.5,n*.52);g.lineTo(n*.82,n*.15)}g.stroke()}if(type==='end')g.fillRect(n*.12,n*.88,n*.76,3);return c}
 function renderRoadTileLibrary(){const host=$('roadTileLibrary');if(!host)return;const items=[['straight','Gerade'],['curveL','Kurve L'],['curveR','Kurve R'],['tee','T-Kreuzung'],['cross','X-Kreuzung'],['y','Y-Kreuzung'],['branch','Einmündung'],['end','Endstück']];host.innerHTML='';items.forEach(([type,label])=>{const w=document.createElement('div');w.className='road-tile';const c=document.createElement('canvas');c.width=c.height=96;c.getContext('2d').drawImage(makeRoadTile(type,96),0,0);const l=document.createElement('small');l.textContent=label;w.append(c,l);host.append(w)})}
 function classifyRoadNetwork(){const nodes=new Map();roads.forEach(r=>(r.points||[]).forEach((p,i)=>{const k=Number(p[0]).toFixed(6)+','+Number(p[1]).toFixed(6);if(!nodes.has(k))nodes.set(k,[]);for(const j of [i-1,i+1])if(j>=0&&j<r.points.length){const q=r.points[j],dx=(q[1]-p[1])*111320*Math.cos(p[0]*Math.PI/180),dy=(q[0]-p[0])*110540,l=Math.hypot(dx,dy)||1;nodes.get(k).push([dx/l,dy/l])}}));return [...nodes.values()].map(a=>{const u=[];a.forEach(v=>{if(!u.some(w=>v[0]*w[0]+v[1]*w[1]>.985))u.push(v)});return u.length>=4?'X-Kreuzung':u.length===3?'T/Y-Kreuzung':null}).filter(Boolean)}
-function makeTexture(noMarkings=false){let n=Number($('texSize').value),c=document.createElement('canvas');c.width=c.height=n;let g=c.getContext('2d'),surf=$('surface').value,w=Number($('wear').value)/100;g.fillStyle=surf==='concrete'?'#777875':surf==='cobble'?'#68645c':'#34383a';g.fillRect(0,0,n,n);let seed=1947;function rnd(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}for(let i=0;i<n*n*.48;i++){let v=Math.floor(rnd()*65),a=.08+rnd()*.3;g.fillStyle='rgba('+v+','+v+','+v+','+a+')';g.fillRect(Math.floor(rnd()*n),Math.floor(rnd()*n),1+rnd()*2,1+rnd()*2)}if(surf==='patch'||w>.35){for(let i=0;i<Math.floor(n/18*w);i++){g.fillStyle='rgba(15,17,18,'+(.18+rnd()*.25)+')';g.fillRect(rnd()*n,rnd()*n,2+rnd()*n*.22,1+rnd()*3)}}if(surf==='cobble'){g.strokeStyle='#393a37';g.lineWidth=1;for(let y=0;y<n;y+=8)for(let x=0;x<n;x+=12)g.strokeRect(x+(y%16?5:0),y,11,7)}if(surf==='concrete'){g.strokeStyle='#3d4141';g.lineWidth=1;for(let y=0;y<n;y+=32){g.beginPath();g.moveTo(0,y);g.lineTo(n,y);g.stroke()}}if(surf==='asphalt'||surf==='patch'){g.strokeStyle='rgba(12,13,13,.65)';g.lineWidth=1;for(let i=0;i<Math.max(1,n/80*w);i++){let x=rnd()*n,y=rnd()*n;g.beginPath();g.moveTo(x,y);g.lineTo(x+2+rnd()*8,y+3+rnd()*10);g.stroke()}}if(!noMarkings&&(surf==='asphalt'||surf==='patch')){g.save();g.strokeStyle='#e7e7e2';g.fillStyle='#e7e7e2';g.lineWidth=Math.max(2,n*.035);g.beginPath();g.moveTo(n*.09,0);g.lineTo(n*.09,n);g.moveTo(n*.91,0);g.lineTo(n*.91,n);g.stroke();const dashH=n*.16,dashW=Math.max(2,n*.035),gap=n*.24;for(let y=-dashH;y<n;y+=dashH+gap)g.fillRect(n*.5-dashW/2,y,dashW,dashH);g.restore()}return c}
+function makeTexture(noMarkings=false){let n=Number($('texSize').value),c=document.createElement('canvas');c.width=c.height=n;let g=c.getContext('2d'),surf=$('surface').value,w=Number($('wear').value)/100;g.fillStyle=surf==='concrete'?'#777875':surf==='cobble'?'#68645c':'#34383a';g.fillRect(0,0,n,n);let seed=1947;function rnd(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}for(let i=0;i<n*n*.48;i++){let v=Math.floor(rnd()*65),a=.08+rnd()*.3;g.fillStyle='rgba('+v+','+v+','+v+','+a+')';g.fillRect(Math.floor(rnd()*n),Math.floor(rnd()*n),1+rnd()*2,1+rnd()*2)}if(surf==='patch'||w>.35){for(let i=0;i<Math.floor(n/18*w);i++){g.fillStyle='rgba(15,17,18,'+(.18+rnd()*.25)+')';g.fillRect(rnd()*n,rnd()*n,2+rnd()*n*.22,1+rnd()*3)}}if(surf==='cobble'){g.strokeStyle='#393a37';g.lineWidth=1;for(let y=0;y<n;y+=8)for(let x=0;x<n;x+=12)g.strokeRect(x+(y%16?5:0),y,11,7)}if(surf==='concrete'){g.strokeStyle='#3d4141';g.lineWidth=1;for(let y=0;y<n;y+=32){g.beginPath();g.moveTo(0,y);g.lineTo(n,y);g.stroke()}}if(surf==='asphalt'||surf==='patch'){g.strokeStyle='rgba(12,13,13,.65)';g.lineWidth=1;for(let i=0;i<Math.max(1,n/80*w);i++){let x=rnd()*n,y=rnd()*n;g.beginPath();g.moveTo(x,y);g.lineTo(x+2+rnd()*8,y+3+rnd()*10);g.stroke()}}if(!noMarkings&&(surf==='asphalt'||surf==='patch')){g.save();g.strokeStyle='#e7e7e2';g.fillStyle='#e7e7e2';g.lineWidth=Math.max(1,n*.018);g.beginPath();g.moveTo(n*.09,0);g.lineTo(n*.09,n);g.moveTo(n*.91,0);g.lineTo(n*.91,n);g.stroke();const dashH=n*.16,dashW=Math.max(2,n*.035),gap=n*.24;for(let y=-dashH;y<n;y+=dashH+gap)g.fillRect(n*.5-dashW/2,y,dashW,dashH);g.restore()}return c}
 function updateTexture(){let c=makeTexture(),p=$('texPreview');p.width=c.width;p.height=c.height;p.getContext('2d').drawImage(c,0,0);if(threeReady&&roads.length)renderRoad3D();return c}
 function refreshRoadPreview(){if(threeReady&&roads.length)renderRoad3D()}
 ['surface','texSize','wear','roadWidth'].forEach(id=>{const el=$(id);if(el){el.addEventListener('input',()=>{if(id==='roadWidth')roads.forEach(r=>{if(!r.widthSource||r.widthSource==='manual')r.width=Number(el.value)});updateTexture()});el.addEventListener('change',updateTexture)}});
