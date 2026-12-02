@@ -24,7 +24,7 @@
 <div class="building-beta forest-beta"><h3>🌲 Forest Tree Generator (BETA)</h3><p class="muted">Erkennt Waldflächen anhand der OpenStreetMap-Landnutzung und verteilt leichte Low-Poly-Bäume innerhalb der Waldpolygone.</p>
 <div class="toolbar"><button id="generateForest" class="primary">🌲 Wald erkennen & generieren</button><button id="previewForestModels">👁 Originalmodelle anzeigen</button><button id="clearForest">Wald entfernen</button></div>
 <div class="grid"><div><label>Baumdichte</label><input id="forestDensity" type="range" min="10" max="100" step="5" value="55"><span class="muted" id="forestDensityValue">55 %</span></div><div><label>Baumgröße</label><input id="forestScale" type="range" min="60" max="160" step="5" value="100"><span class="muted" id="forestScaleValue">100 %</span></div></div>
-<div class="grid"><div><label>Waldstil</label><select id="forestStyle"><option value="mixed">Gemischter Wald</option><option value="conifer">Nadelwald</option><option value="deciduous">Laubwald</option><option value="dead">Abgestorbener Wald</option></select></div><div><label>Max. Bäume</label><select id="forestLimit"><option value="500">500 – leicht</option><option value="1200" selected>1.200 – normal</option><option value="2500">2.500 – dicht</option></select></div></div>
+<div class="grid"><div><label>Waldstil</label><select id="forestStyle"><option value="mixed">Gemischter Wald</option><option value="conifer">Nadelwald</option><option value="deciduous">Laubwald</option><option value="dead">Abgestorbener Wald</option></select></div><div><label>Max. Bäume</label><select id="forestLimit"><option value="10">10 – Mini</option><option value="25" selected>25 – leicht</option><option value="50">50 – maximal</option></select></div></div>
 <div class="building-progress forest-progress"><div class="building-progress-head"><span id="forestProgressLabel">Bereit</span><strong id="forestProgressPct">0 %</strong></div><div class="building-progress-track"><div id="forestProgressFill"></div></div></div><div class="muted" id="forestStatus">Noch kein Wald generiert.</div></div><div class="building-beta">
  <h3>🏠 Gebäude-Generierung (BETA)</h3>
  <p class="muted">Erkennt Gebäudegrundrisse aus OpenStreetMap und erstellt einfache 3D-Häuser.</p>
@@ -463,9 +463,36 @@ function loadForestModels(){
  if(forestModelCache)return forestModelCache;
  forestModelCache=(async()=>{
   if(!THREE.GLTFLoader)throw Error('GLTFLoader konnte nicht geladen werden.');
-  const loader=new THREE.GLTFLoader(),files=[...FOREST_MODEL_FILES.living,...FOREST_MODEL_FILES.dead],loaded={};
+  const loader=new THREE.GLTFLoader(),files=[...FOREST_MODEL_FILES.living,...FOREST_MODEL_FILES.dead],loaded={},textureCache=new Map();
   await Promise.all(files.map(file=>new Promise((resolve,reject)=>{
-   loader.load('./'+file,gltf=>{loaded[file]=gltf.scene;resolve()},undefined,reject);
+   loader.load('./'+file,gltf=>{
+    const root=gltf.scene;
+    root.traverse(obj=>{
+     if(!obj.isMesh)return;
+     const mats=Array.isArray(obj.material)?obj.material:[obj.material];
+     mats.forEach(mat=>{
+      if(!mat)return;
+      ['map','normalMap','roughnessMap','metalnessMap','aoMap','emissiveMap'].forEach(slot=>{
+       const source=mat[slot];if(!source||!source.image)return;
+       if(!textureCache.has(source)){
+        const canvas=document.createElement('canvas');canvas.width=64;canvas.height=64;
+        const ctx=canvas.getContext('2d',{alpha:true});ctx.imageSmoothingEnabled=false;
+        try{ctx.drawImage(source.image,0,0,64,64)}catch(e){return}
+        const reduced=new THREE.CanvasTexture(canvas);
+        reduced.wrapS=source.wrapS;reduced.wrapT=source.wrapT;
+        reduced.repeat.copy(source.repeat);reduced.offset.copy(source.offset);
+        reduced.magFilter=THREE.NearestFilter;reduced.minFilter=THREE.NearestFilter;
+        reduced.generateMipmaps=false;reduced.needsUpdate=true;
+        if(source.encoding!==undefined)reduced.encoding=source.encoding;
+        textureCache.set(source,reduced);source.dispose();
+       }
+       mat[slot]=textureCache.get(source);
+      });
+      mat.needsUpdate=true;
+     });
+    });
+    loaded[file]=root;resolve();
+   },undefined,reject);
   })));
   return loaded;
  })().catch(e=>{forestModelCache=null;throw e});
@@ -509,13 +536,13 @@ async function generateForestMeshes(){
  if(forestGroup3d)clearForestMeshes();
  forestGroup3d=new THREE.Group();forestGroup3d.name='PSX Forest · Original Retro Tree Pack';
  const origin=area?area.getCenter():map.getCenter(),style=$('forestStyle').value,scale=Number($('forestScale').value)/100;
- const max=Number($('forestLimit').value),density=Number($('forestDensity').value)/100,deadOnly=style==='dead';
+ const max=Math.min(50,Math.max(10,Number($('forestLimit').value)||25)),density=Number($('forestDensity').value)/100,deadOnly=style==='dead';
  const batches=[];let total=0,seed=73421;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
  for(const poly of forestPolygons){
   if(poly.length<4)continue;const lats=poly.map(p=>p[0]),lons=poly.map(p=>p[1]),minLat=Math.min(...lats),maxLat=Math.max(...lats),minLon=Math.min(...lons),maxLon=Math.max(...lons);
   const areaM=Math.max(1,(maxLat-minLat)*110540*(maxLon-minLon)*111320*Math.cos(origin.lat*Math.PI/180));
-  const count=Math.min(max-total,Math.max(3,Math.floor(areaM/125*density)));
-  let accepted=0,tries=0;while(accepted<count&&tries<count*18){tries++;const lat=minLat+rnd()*(maxLat-minLat),lon=minLon+rnd()*(maxLon-minLon);if(!forestPointInPoly(lat,lon,poly)||!buildingInsideSelection(lat,lon))continue;
+  const count=Math.min(max-total,Math.max(3,Math.floor(areaM/900*density)));
+  let accepted=0,tries=0;while(accepted<count&&tries<count*10){tries++;const lat=minLat+rnd()*(maxLat-minLat),lon=minLon+rnd()*(maxLon-minLon);if(!forestPointInPoly(lat,lon,poly)||!buildingInsideSelection(lat,lon))continue;
    const files=deadOnly?FOREST_MODEL_FILES.dead:FOREST_MODEL_FILES.living,file=files[Math.floor(rnd()*files.length)];
    batches.push({lat,lon,file,scale:(.72+rnd()*.62)*scale,rotation:rnd()*Math.PI*2});accepted++;
   }total+=accepted;if(total>=max)break;
@@ -543,7 +570,7 @@ async function generateForestMeshes(){
    await new Promise(resolve=>requestAnimationFrame(resolve));
   }
   scene3d.add(forestGroup3d);setForestProgress(100,'Fertig');
-  $('forestStatus').textContent=batches.length+' Originalbäume aus dem Retro Tree Pack generiert · '+forestPolygons.length+' Waldflächen · '+Object.keys(models).length+' GLB-Modelle geladen.';
+  $('forestStatus').textContent=batches.length+' PSX-Bäume generiert (Limit '+max+') · Texturen auf 64×64 reduziert · '+forestPolygons.length+' Waldflächen.';
  }catch(e){setForestProgress(0,'Fehler');$('forestStatus').textContent='Originalmodelle konnten nicht geladen werden: '+e.message;console.error('Forest GLB loading',e)}
 }
 
