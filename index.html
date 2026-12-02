@@ -286,8 +286,8 @@ function buildTexturedOBJ(){
  // Export the same topology-based junction surfaces as the live preview.
  roadJunctions().forEach(j=>{
   const p=localXY(j.lat,j.lon,origin),base=verts.length+1;
-  verts.push([p[0],.145,p[1]]);uvs.push([.5,.5]);
-  j.hull.forEach(q=>{verts.push([p[0]+q[0],.145,p[1]+q[1]]);uvs.push([.5+q[0]/24,.5+q[1]/24])});
+  verts.push([p[0],.145,p[1]]);uvs.push([.2,.3]);
+  j.hull.forEach(q=>{verts.push([p[0]+q[0],.145,p[1]+q[1]]);uvs.push([.2,.3])});
   for(let k=0;k<j.hull.length;k++)faces.push([base,base+1+k,base+1+(k+1)%j.hull.length]);
  });
  const lines=['# PSX Generation Studio textured road mesh','mtllib psx_roads.mtl','o PSX_Road_Network'];
