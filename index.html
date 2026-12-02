@@ -398,7 +398,7 @@ function renderRoad3D(){
 let buildings=[];
 function buildingInsideSelection(lat,lon){
  if(!areaPolygon||areaPolygon.length<3)return area&&lat>=area.getSouth()&&lat<=area.getNorth()&&lon>=area.getWest()&&lon<=area.getEast();
- let inside=false;for(let i=0,j=areaPolygon.length-1;i<areaPolygon.length;j=i++){const a=areaPolygon[i],b=areaPolygon[j];if(((a.lng>lon)!==(b.lng>lon))&&(lat<(b.lat-a.lat)*(lon-a.lng)/(b.lng-a.lng)+a.lat))inside=!inside}return inside;
+ let inside=false;for(let i=0,j=areaPolygon.length-1;i<areaPolygon.length;j=i++){const a=areaPolygon[i],b=areaPolygon[j],alat=Array.isArray(a)?a[0]:a.lat,alon=Array.isArray(a)?a[1]:a.lng,blat=Array.isArray(b)?b[0]:b.lat,blon=Array.isArray(b)?b[1]:b.lng;if(((alon>lon)!==(blon>lon))&&(lat<(blat-alat)*(lon-alon)/(blon-alon)+alat))inside=!inside}return inside;
 }
 function makeBuildingFacade(kind,wear,seed){
  const c=document.createElement('canvas');c.width=128;c.height=128;const g=c.getContext('2d');let base=kind==='village'?'#9b8060':kind==='town'?'#777b7b':kind==='brick'?'#70483b':'#555b5d';g.fillStyle=base;g.fillRect(0,0,128,128);
