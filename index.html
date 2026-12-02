@@ -61,15 +61,16 @@
 </main>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
-const $=id=>document.getElementById(id);function show(id){['home','roadApp','photoApp'].forEach(x=>$(x).classList.toggle('hidden',x!==id));if(id==='roadApp'&&map)setTimeout(()=>{map.invalidateSize();resizeRoad3D()},180)}
+const $=id=>document.getElementById(id);let map=null;function show(id){['home','roadApp','photoApp'].forEach(x=>$(x).classList.toggle('hidden',x!==id));if(id==='roadApp'&&map)setTimeout(()=>{map.invalidateSize();resizeRoad3D()},180)}
 $('openRoad').onclick=()=>show('roadApp');$('openPhoto').onclick=()=>show('photoApp');$('homeBtn').onclick=()=>show('home');
-const map=L.map('map').setView([50.267,7.974],15);
+if(!window.L){console.error('Leaflet konnte nicht geladen werden.');$('map').innerHTML='<div class="note warn">Die Kartenbibliothek konnte nicht geladen werden. Bitte Seite neu laden.</div>';}else{map=L.map('map').setView([50.267,7.974],15);
 // Ausschließlich OpenStreetMap-Kartenkacheln – kein CARTO und kein Satellitenbild.
 const appleRoads=L.tileLayer('https://tile.openstreetmap.de/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'});
 const osmFallback=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{subdomains:'abc',maxZoom:19,attribution:'© OpenStreetMap contributors'});
 let tileFallbackUsed=false;
 appleRoads.on('tileerror',()=>{if(tileFallbackUsed)return;tileFallbackUsed=true;map.removeLayer(appleRoads);osmFallback.addTo(map);});
 appleRoads.addTo(map);
+}
 
 let area=null,areaRect=null,areaPolygon=null,roads=[],allRoads=[],roadLayers=L.featureGroup().addTo(map),rectangleDrawer=null,polygonDrawer=null;
 let mobileCornerMode=false,polygonTapMode=false,polygonPoints=[],polygonMarkers=[];let firstCorner=null,secondCorner=null,cornerMarker=null,secondMarker=null;
