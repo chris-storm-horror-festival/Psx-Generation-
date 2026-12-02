@@ -504,7 +504,7 @@ async function previewForestModels(){
  }catch(e){$('forestStatus').textContent='Modellvorschau fehlgeschlagen: '+e.message;console.error('Forest model preview',e)}
  finally{button.disabled=false}
 }
-async async function generateForestMeshes(){
+async function generateForestMeshes(){
  if(!threeReady||!scene3d)return;
  if(forestGroup3d)clearForestMeshes();
  forestGroup3d=new THREE.Group();forestGroup3d.name='PSX Forest · Original Retro Tree Pack';
