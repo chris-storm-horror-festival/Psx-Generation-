@@ -459,9 +459,10 @@ function renderRoad3D(){
 
 // --- Low-poly forest generator: OSM woodland polygons + instanced meshes ---
 let forestGroup3d=null,forestPolygons=[],forestBusy=false;
-function clearForest(){
+function clearForestMeshes(){
  if(forestGroup3d&&scene3d){scene3d.remove(forestGroup3d);forestGroup3d.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()});forestGroup3d=null}
- forestPolygons=[];$('forestStatus').textContent='Wald entfernt.';
+}
+function clearForest(){clearForestMeshes();forestPolygons=[];$('forestStatus').textContent='Wald entfernt.';
 }
 function forestPointInPoly(lat,lon,poly){
  let inside=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if(((a[1]>lon)!==(b[1]>lon))&&(lat<(b[0]-a[0])*(lon-a[1])/(b[1]-a[1]||1e-12)+a[0]))inside=!inside}return inside;
@@ -473,7 +474,7 @@ function makeForestGeometry(kind){
 }
 function generateForestMeshes(){
  if(!threeReady||!scene3d)return;
- if(forestGroup3d)clearForest();
+ if(forestGroup3d)clearForestMeshes();
  forestGroup3d=new THREE.Group();forestGroup3d.name='PSX Low Poly Forest';
  const origin=area?area.getCenter():map.getCenter(),style=$('forestStyle').value,scale=Number($('forestScale').value)/100;
  const max=Number($('forestLimit').value),density=Number($('forestDensity').value)/100;
@@ -505,7 +506,7 @@ async function loadForest(){
  try{
   let data=null;for(const endpoint of endpoints){const c=new AbortController(),t=setTimeout(()=>c.abort(),30000);try{const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'data='+encodeURIComponent(query),signal:c.signal,cache:'no-store'});if(!response.ok)throw Error('HTTP '+response.status);data=await response.json();break}catch(e){error=e.name==='AbortError'?'Zeitüberschreitung':e.message}finally{clearTimeout(t)}}
   if(!data)throw Error(error);
-  forestPolygons=(data.elements||[]).filter(x=>x.type==='way'&&x.geometry?.length>=4).map(x=>x.geometry.map(p=>[Number(p.lat),Number(p.lon)])).filter(poly=>poly.some(p=>buildingInsideSelection(p[0],p[1])));
+  forestPolygons=(data.elements||[]).filter(x=>x.type==='way'&&x.geometry?.length>=4).map(x=>x.geometry.map(p=>[Number(p.lat),Number(p.lon)]));
   if(!forestPolygons.length)throw Error('Keine kartierten Waldflächen im Auswahlgebiet gefunden.');
   generateForestMeshes();
  }catch(e){$('forestStatus').textContent='Waldimport fehlgeschlagen: '+e.message;console.error('Forest generation',e)}
