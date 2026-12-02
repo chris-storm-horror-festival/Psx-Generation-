@@ -14,7 +14,7 @@
 </div><div class="note">Startgebiet: Katzenelnbogen, Rheinland-Pfalz. Du kannst im Straßengenerator jederzeit andere Orte suchen.</div>
 </section>
 <section id="roadApp" class="hidden"><div class="layout"><section class="panel"><h1>Straßengenerator</h1><p>Auf dem Handy: Tippe auf „Bereich auswählen“, dann auf zwei gegenüberliegende Ecken der Karte. Auf dem PC kannst du das Rechteck ziehen.</p>
-<div class="toolbar"><button id="areaMode" class="active">▧ Rechteck</button><button id="polygonMode">⬡ Freiform</button><button id="finishPolygon" class="hidden">Form abschließen</button><button id="detectRoads" class="primary">Straßen generieren</button><button id="clearRoads">Straßen löschen</button><button id="searchPlace">Ort suchen</button></div>
+<div class="toolbar"><button id="areaMode" class="active">▧ Rechteck</button><button id="polygonMode">⬡ Freiform</button><button id="finishPolygon" class="hidden">Freiform bestätigen</button><button id="detectRoads" class="primary">Straßen generieren</button><button id="clearRoads">Straßen löschen</button><button id="searchPlace">Ort suchen</button></div>
 <div class="mapbox"><div id="map"></div></div>
 <h2>3D-Ansicht der Straßen</h2>
 <p>Die importierten Straßen werden hier als echte 3D-Fahrbahnflächen angezeigt. Mit einem Finger ziehen zum Drehen, mit zwei Fingern zoomen.</p>
@@ -80,16 +80,21 @@ $('areaMode').onclick=()=>{
  else{rectangleDrawer=new L.Draw.Rectangle(map,{shapeOptions:{color:'#baff45',weight:3,fillOpacity:.10}});rectangleDrawer.enable();$('areaMode').classList.add('active');$('polygonMode').classList.remove('active');status('Ziehe ein Rechteck über den gewünschten Bereich.')}
 };
 $('polygonMode').onclick=()=>{
- if(rectangleDrawer)rectangleDrawer.disable();if(polygonDrawer)polygonDrawer.disable();mobileCornerMode=false;firstCorner=null;
- if(isTouchLayout()){polygonTapMode=true;polygonPoints=[];polygonMarkers.forEach(m=>map.removeLayer(m));polygonMarkers=[];$('finishPolygon').classList.remove('hidden');$('polygonMode').classList.add('active');$('areaMode').classList.remove('active');status('Tippe mehrere Eckpunkte auf der Karte. Schließe die Form anschließend mit „Form abschließen“.')}
- else{polygonDrawer=new L.Draw.Polygon(map,{allowIntersection:false,showArea:true,shapeOptions:{color:'#baff45',weight:3,fillOpacity:.10}});polygonDrawer.enable();$('polygonMode').classList.add('active');$('areaMode').classList.remove('active');status('Zeichne eine freie Fläche mit mehreren Punkten und schließe das Polygon.')}
+ if(rectangleDrawer)rectangleDrawer.disable();if(polygonDrawer)polygonDrawer.disable();mobileCornerMode=false;firstCorner=null;polygonTapMode=true;
+ polygonPoints=[];polygonMarkers.forEach(m=>map.removeLayer(m));polygonMarkers=[];
+ if(window._polygonPreview){map.removeLayer(window._polygonPreview);window._polygonPreview=null}
+ $('finishPolygon').classList.remove('hidden');$('finishPolygon').textContent='Freiform bestätigen';
+ $('polygonMode').classList.add('active');$('areaMode').classList.remove('active');
+ status('Freiform: Klicke auf dem PC mehrere Eckpunkte in die Karte. Mit „Freiform bestätigen“ wird die Fläche übernommen.');
 };
 $('finishPolygon').onclick=()=>{
- if(polygonPoints.length<3){status('Bitte mindestens drei Punkte setzen.');return}
- const layer=L.polygon(polygonPoints,{color:'#baff45',weight:3,fillOpacity:.10});finishArea(layer.getBounds(),layer,polygonPoints);
+ if(polygonPoints.length<3){status('Bitte mindestens drei Eckpunkte setzen, bevor du bestätigst.');return}
+ const layer=L.polygon(polygonPoints,{color:'#baff45',weight:3,fillOpacity:.10});
+ if(!layer.getBounds().isValid()){status('Die Freiform ist ungültig. Bitte Punkte neu setzen.');return}
+ finishArea(layer.getBounds(),layer,polygonPoints);
 };
 map.on('click',e=>{
- if(polygonTapMode){polygonPoints.push(e.latlng);const m=L.circleMarker(e.latlng,{radius:5,color:'#101509',weight:2,fillColor:'#baff45',fillOpacity:1}).addTo(map);polygonMarkers.push(m);if(polygonPoints.length>=2){let preview=polygonPoints.map(p=>[p.lat,p.lng]);if(window._polygonPreview)map.removeLayer(window._polygonPreview);window._polygonPreview=L.polyline(preview,{color:'#baff45',weight:3,dashArray:'6 5'}).addTo(map)}status(polygonPoints.length+' Eckpunkte gesetzt. Noch Punkte hinzufügen oder Form abschließen.');return}
+ if(polygonTapMode){polygonPoints.push(e.latlng);const m=L.circleMarker(e.latlng,{radius:5,color:'#101509',weight:2,fillColor:'#baff45',fillOpacity:1}).addTo(map);polygonMarkers.push(m);if(polygonPoints.length>=2){let preview=polygonPoints.map(p=>[p.lat,p.lng]);if(window._polygonPreview)map.removeLayer(window._polygonPreview);window._polygonPreview=L.polyline(preview,{color:'#baff45',weight:3,dashArray:'6 5'}).addTo(map)}status(polygonPoints.length+' Eckpunkte gesetzt. Weitere Punkte klicken oder „Freiform bestätigen“ drücken.');return}
  if(!mobileCornerMode)return;
  if(!firstCorner){firstCorner=e.latlng;cornerMarker=L.circleMarker(firstCorner,{radius:8,color:'#101509',weight:3,fillColor:'#baff45',fillOpacity:1}).addTo(map);$('areaMode').textContent='2. Ecke antippen';return}
  secondCorner=e.latlng;const bounds=L.latLngBounds(firstCorner,e.latlng);const rect=L.rectangle(bounds,{color:'#baff45',weight:3,fillOpacity:.10});finishArea(bounds,rect);
