@@ -352,16 +352,15 @@ function buildTexturedOBJ(){
  const origin=area?area.getCenter():map.getCenter(),verts=[],uvs=[],faces=[];
  let vertexOffset=0,uvOffset=0;
  roads.forEach(road=>{
+  if(isRoundaboutRoad(road))return;
   const pts=roadMeshPoints(road).map(p=>localXY(p[0],p[1],origin));if(pts.length<2)return;
-  const half=(Number(road.width)||Number($('roadWidth').value)||5.5)/2,texLength=Math.max(4,Number($('roadTexScale')?.value)||14);
-  let distance=0;const left=[],right=[];
-  const vertex=(x,y,z,u,v)=>{verts.push([x,y,z]);uvs.push([u,v]);return verts.length};
-  for(let i=0;i<pts.length;i++){
-   const off=roadRibbonOffset(pts,i,half),p=pts[i];
-   if(i>0)distance+=Math.hypot(p[0]-pts[i-1][0],p[1]-pts[i-1][1]);
-   left.push(vertex(p[0]+off[0],.08,p[1]+off[1],0,distance/texLength));
-   right.push(vertex(p[0]-off[0],.08,p[1]-off[1],1,distance/texLength));
-   if(i>0){const a=left[i-1],b=right[i-1],d=left[i],e=right[i];faces.push([a,b,d],[b,e,d])}
+  const half=Math.max(.8,(Number(road.width)||Number($('roadWidth').value)||5.5)/2);
+  const addV=p=>{verts.push(p);uvs.push([0,0]);return verts.length};
+  for(let i=1;i<pts.length;i++){
+   const a=pts[i-1],b=pts[i],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len<.05)continue;
+   const nx=-dz/len*half,nz=dx/len*half;
+   const aL=addV([a[0]+nx,.08,a[1]+nz]),aR=addV([a[0]-nx,.08,a[1]-nz]),bL=addV([b[0]+nx,.08,b[1]+nz]),bR=addV([b[0]-nx,.08,b[1]-nz]);
+   faces.push([aL,aR,bL],[aR,bR,bL]);
   }
  });
 
@@ -429,30 +428,29 @@ function renderRoad3D(){
  roads.forEach(r=>{
   if(isRoundaboutRoad(r))return;
   const smoothGeo=roadMeshPoints(r),pts=smoothGeo.map(p=>localXY(p[0],p[1],origin));if(pts.length<2)return;
-  const half=(Number(r.width)||5.5)/2,texLength=Math.max(4,Number($('roadTexScale')?.value)||14),positions=[],uvs=[],indices=[];
-  let distance=0;
-  for(let i=0;i<pts.length;i++){
-   const off=roadRibbonOffset(pts,i,half);
-   if(i>0)distance+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);
-   const p=pts[i],geo=smoothGeo[i],y=.08+terrainHeightAt(geo[0],geo[1]),v=distance/texLength;
-   positions.push(p[0]+off[0],y,-(p[1]+off[1]),p[0]-off[0],y,-(p[1]-off[1]));uvs.push(0,v,1,v);
-   if(i>0){const k=i*2;indices.push(k-2,k-1,k,k-1,k+1,k)}
+  const half=Math.max(.8,(Number(r.width)||5.5)/2),texLength=Math.max(4,Number($('roadTexScale')?.value)||14);
+  const positions=[],uvs=[],indices=[];let distance=0;
+  // Constant-width quad per segment; bends never use an expanding miter.
+  for(let i=1;i<pts.length;i++){
+   const a=pts[i-1],b=pts[i],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len<.05)continue;
+   const nx=-dz/len*half,nz=dx/len*half,yA=.08+terrainHeightAt(smoothGeo[i-1][0],smoothGeo[i-1][1]),yB=.08+terrainHeightAt(smoothGeo[i][0],smoothGeo[i][1]),base=positions.length/3;
+   positions.push(a[0]+nx,yA,-(a[1]+nz),a[0]-nx,yA,-(a[1]-nz),b[0]+nx,yB,-(b[1]+nz),b[0]-nx,yB,-(b[1]-nz));
+   const nextDistance=distance+len;uvs.push(0,distance/texLength,1,distance/texLength,0,nextDistance/texLength,1,nextDistance/texLength);
+   indices.push(base,base+1,base+2,base+1,base+3,base+2);distance=nextDistance;
+   minX=Math.min(minX,a[0]-half,b[0]-half);maxX=Math.max(maxX,a[0]+half,b[0]+half);minZ=Math.min(minZ,a[1]-half,b[1]-half);maxZ=Math.max(maxZ,a[1]+half,b[1]+half);
+  }
+  for(let i=1;i<pts.length-1;i++){
+   const p=pts[i],geo=smoothGeo[i],y=.082+terrainHeightAt(geo[0],geo[1]),base=positions.length/3,steps=10;
+   positions.push(p[0],y,-p[1]);uvs.push(.5,.5);
+   for(let s=0;s<steps;s++){const ang=s/steps*Math.PI*2;positions.push(p[0]+Math.cos(ang)*half,y,-p[1]+Math.sin(ang)*half);uvs.push(.5+Math.cos(ang)*.5,.5+Math.sin(ang)*.5)}
+   for(let s=0;s<steps;s++)indices.push(base,base+1+s,base+1+(s+1)%steps);
   }
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));g.setIndex(indices);g.computeVertexNormals();
-  const roadMat=mat.clone();roadMat.polygonOffset=true;roadMat.polygonOffsetFactor=-1;roadMat.polygonOffsetUnits=-1;
-  roadGroup3d.add(new THREE.Mesh(g,roadMat));
-  pts.forEach(p=>{minX=Math.min(minX,p[0]-half);maxX=Math.max(maxX,p[0]+half);minZ=Math.min(minZ,p[1]-half);maxZ=Math.max(maxZ,p[1]+half)});
+  const roadMat=mat.clone();roadMat.map=null;roadMat.color.set(0x55595b);roadMat.roughness=1;roadMat.polygonOffset=true;roadMat.polygonOffsetFactor=-1;roadMat.polygonOffsetUnits=-1;roadGroup3d.add(new THREE.Mesh(g,roadMat));
  });
- // OSM roundabout ways are rendered as actual annular road surfaces, not collapsed closed ribbons.
- roads.filter(isRoundaboutRoad).forEach(r=>{const mesh=buildRoundaboutMesh(r,origin,mat);if(mesh){roadGroup3d.add(mesh);const p=r.points.map(q=>localXY(q[0],q[1],origin));p.forEach(q=>{minX=Math.min(minX,q[0]);maxX=Math.max(maxX,q[0]);minZ=Math.min(minZ,q[1]);maxZ=Math.max(maxZ,q[1])})}});
- // Fill only true multi-arm OSM nodes to join straight and curved road strips cleanly.
- junctionList.forEach(j=>{
-  const center=localXY(j.lat,j.lon,origin),verts=j.hull,positions=[center[0],.09+terrainHeightAt(j.lat,j.lon),-center[1]],uvs=[.5,.5],indices=[];
-  verts.forEach(p=>{positions.push(center[0]+p[0],.09+terrainHeightAt(j.lat,j.lon),-(center[1]+p[1]));uvs.push(.5+p[0]/24,.5+p[1]/24)});
-  for(let i=0;i<verts.length;i++)indices.push(0,1+i,1+(i+1)%verts.length);
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));g.setIndex(indices);g.computeVertexNormals();
-  const jm=mat.clone();jm.polygonOffset=true;jm.polygonOffsetFactor=-2;jm.polygonOffsetUnits=-2;roadGroup3d.add(new THREE.Mesh(g,jm));
- });
+ roads.filter(isRoundaboutRoad).forEach(r=>{const mesh=buildRoundaboutMesh(r,origin,mat);if(mesh){roadGroup3d.add(mesh);r.points.forEach(q=>{const p=localXY(q[0],q[1],origin);minX=Math.min(minX,p[0]);maxX=Math.max(maxX,p[0]);minZ=Math.min(minZ,p[1]);maxZ=Math.max(maxZ,p[1])})}});
+ // No oversized junction overlay polygons; intersecting constant-width segments form the junction.
+
  if(terrainData){const {bounds,width,height,values}=terrainData,positions=[],uvs=[],indices=[];for(let y=0;y<height;y++)for(let x=0;x<width;x++){const lat=bounds.north-(bounds.north-bounds.south)*y/(height-1),lon=bounds.west+(bounds.east-bounds.west)*x/(width-1),p=localXY(lat,lon,origin),elev=values[y*width+x]-terrainData.min;positions.push(p[0],elev-.04,-p[1]);uvs.push(x/(width-1),y/(height-1));minX=Math.min(minX,p[0]);maxX=Math.max(maxX,p[0]);minZ=Math.min(minZ,p[1]);maxZ=Math.max(maxZ,p[1])}for(let y=0;y<height-1;y++)for(let x=0;x<width-1;x++){const a=y*width+x,b=a+1,c=a+width,d=c+1;indices.push(a,c,b,b,c,d)}const tg=new THREE.BufferGeometry();tg.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));tg.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));tg.setIndex(indices);tg.computeVertexNormals();const tm=new THREE.Mesh(tg,new THREE.MeshStandardMaterial({color:0x71805a,roughness:1,side:THREE.DoubleSide}));tm.receiveShadow=true;tm.renderOrder=-5;roadGroup3d.add(tm)}
  if(roads.length&&Number.isFinite(minX)){target3d.set((minX+maxX)/2,0,-(minZ+maxZ)/2);distance3d=Math.max(20,Math.max(maxX-minX,maxZ-minZ)*1.3);updateCamera3D()}
  $('view3dStatus').textContent=roads.length?roads.length+' Straßenabschnitte · '+junctionList.length+' Kreuzungspunkte erkannt'+(terrainData?' · Terrain aktiv':'')+' · PSX-Textur aktiv':'Noch keine Straßen geladen';
