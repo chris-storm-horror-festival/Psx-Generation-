@@ -473,12 +473,7 @@ async function generateTerrainBeta(){
  if(roads.length&&Number.isFinite(minX)){target3d.set((minX+maxX)/2,0,-(minZ+maxZ)/2);distance3d=Math.max(20,Math.max(maxX-minX,maxZ-minZ)*1.3);updateCamera3D()}
  $('view3dStatus').textContent=roads.length?roads.length+' Straßenabschnitte · '+roadJunctions().length+' Kreuzungen erkannt'+(terrainData?' · Terrain aktiv':'')+' · PSX-Textur aktiv':'Noch keine Straßen geladen';
  renderBuildings3D();
-}THREE.MeshStandardMaterial({color:0x71805a,roughness:1,side:THREE.DoubleSide}));tm.receiveShadow=true;tm.renderOrder=-5;roadGroup3d.add(tm)}
- if(roads.length&&Number.isFinite(minX)){target3d.set((minX+maxX)/2,0,-(minZ+maxZ)/2);distance3d=Math.max(20,Math.max(maxX-minX,maxZ-minZ)*1.3);updateCamera3D()}
- $('view3dStatus').textContent=roads.length?roads.length+' Straßenabschnitte · '+junctionList.length+' Kreuzungspunkte erkannt'+(terrainData?' · Terrain aktiv':'')+' · PSX-Textur aktiv':'Noch keine Straßen geladen';
- renderBuildings3D();
 }
-
 
 // --- Low-poly forest generator: OSM woodland polygons + instanced meshes ---
 let forestGroup3d=null,forestPolygons=[],forestBusy=false;
