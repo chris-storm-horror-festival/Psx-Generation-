@@ -312,7 +312,7 @@ function updateCamera3D(){if(!camera3d)return;const cp=Math.cos(pitch3d),sp=Math
 function fitRoad3D(){if(!roads.length)return;let all=roads.flatMap(r=>r.points.map(p=>localXY(p[0],p[1],area?area.getCenter():map.getCenter())));if(!all.length)return;let minX=Math.min(...all.map(p=>p[0])),maxX=Math.max(...all.map(p=>p[0])),minZ=Math.min(...all.map(p=>p[1])),maxZ=Math.max(...all.map(p=>p[1]));target3d.set((minX+maxX)/2,0,-(minZ+maxZ)/2);distance3d=Math.max(25,Math.max(maxX-minX,maxZ-minZ)*1.25);updateCamera3D()}
 function renderRoad3D(){
  if(!threeReady||!roadGroup3d)return;
- while(roadGroup3d.children.length){const o=roadGroup3d.children[0];roadGroup3d.remove(o);o.geometry?.dispose();if(o.material?.map)o.material.map.dispose();o.material?.dispose()}
+ const oldTextures=new Set();while(roadGroup3d.children.length){const o=roadGroup3d.children[0];roadGroup3d.remove(o);o.geometry?.dispose();const materials=Array.isArray(o.material)?o.material:[o.material];materials.filter(Boolean).forEach(m=>{if(m.map)oldTextures.add(m.map);m.dispose()})}oldTextures.forEach(t=>t.dispose());
  const origin=area?area.getCenter():map.getCenter();
  const texCanvas=makeTexture(),roadTexture=new THREE.CanvasTexture(texCanvas);
  roadTexture.wrapS=THREE.RepeatWrapping;roadTexture.wrapT=THREE.RepeatWrapping;
