@@ -569,7 +569,7 @@ function renderRoad3D(){
  const patchPositions=[],patchUvs=[],patchIndices=[];
  let patchVertex=0;
  junctionMasks.forEach(j=>{
-  const half=Math.max(2.7,(Number(j.width)||5.5)*.62+0.55);
+  const half=(Number(j.width)||5.5)/2+0.08;
   const corners=[
    [j.x-half,j.z-half],
    [j.x+half,j.z-half],
