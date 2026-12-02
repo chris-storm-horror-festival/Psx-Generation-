@@ -22,7 +22,7 @@
 <div class="viewer-tools"><button id="viewReset">Ansicht zurücksetzen</button><button id="viewTop">Draufsicht</button><button id="view3d">3D-Perspektive</button></div>
 <div class="viewer-tools terrain-tools"><button id="generateTerrain" class="primary">⛰ Terrain generieren (BETA)</button><label class="terrain-smooth-label">Gelände glätten <input id="terrainSmooth" type="range" min="0" max="5" step="1" value="1"></label></div><div class="muted" id="terrainStatus">Beta: Höhenmodell wird für das markierte Gebiet geladen.</div>
 <div class="building-beta forest-beta"><h3>🌲 Forest Tree Generator (BETA)</h3><p class="muted">Erkennt Waldflächen anhand der OpenStreetMap-Landnutzung und verteilt leichte Low-Poly-Bäume innerhalb der Waldpolygone.</p>
-<div class="toolbar"><button id="generateForest" class="primary">🌲 Wald erkennen & generieren</button><button id="clearForest">Wald entfernen</button></div>
+<div class="toolbar"><button id="generateForest" class="primary">🌲 Wald erkennen & generieren</button><button id="previewForestModels">👁 Originalmodelle anzeigen</button><button id="clearForest">Wald entfernen</button></div>
 <div class="grid"><div><label>Baumdichte</label><input id="forestDensity" type="range" min="10" max="100" step="5" value="55"><span class="muted" id="forestDensityValue">55 %</span></div><div><label>Baumgröße</label><input id="forestScale" type="range" min="60" max="160" step="5" value="100"><span class="muted" id="forestScaleValue">100 %</span></div></div>
 <div class="grid"><div><label>Waldstil</label><select id="forestStyle"><option value="mixed">Gemischter Wald</option><option value="conifer">Nadelwald</option><option value="deciduous">Laubwald</option><option value="dead">Abgestorbener Wald</option></select></div><div><label>Max. Bäume</label><select id="forestLimit"><option value="500">500 – leicht</option><option value="1200" selected>1.200 – normal</option><option value="2500">2.500 – dicht</option></select></div></div>
 <div class="muted" id="forestStatus">Noch kein Wald generiert.</div></div><div class="building-beta">
@@ -471,7 +471,7 @@ const FOREST_MODEL_FILES={
  living:['tree_rt_1.glb','tree_rt_2.glb','tree_rt_2_1.glb','tree_rt_3.glb','tree_rt_4.glb','small_tree_rt_1.glb'],
  dead:['dead_tree_rt_1.glb','dead_tree_rt_2.glb']
 };
-let forestModelCache=null;
+let forestModelCache=null,forestPreviewGroup=null;
 function loadForestModels(){
  if(forestModelCache)return forestModelCache;
  forestModelCache=(async()=>{
@@ -486,6 +486,36 @@ function loadForestModels(){
 }
 function clearForestMeshes(){
  if(forestGroup3d&&scene3d){scene3d.remove(forestGroup3d);forestGroup3d=null}
+}
+function clearForestPreview(){
+ if(forestPreviewGroup&&scene3d){scene3d.remove(forestPreviewGroup);forestPreviewGroup=null}
+}
+async function previewForestModels(){
+ if(!threeReady||!scene3d){$('forestStatus').textContent='3D-Ansicht ist noch nicht bereit.';return}
+ const button=$('previewForestModels');button.disabled=true;$('forestStatus').textContent='Lade die 8 Originalmodelle zur Vorschau …';
+ try{
+  const models=await loadForestModels();clearForestPreview();
+  forestPreviewGroup=new THREE.Group();forestPreviewGroup.name='Original Retro Tree Pack Preview';
+  const origin=area?area.getCenter():map.getCenter();
+  const files=[...FOREST_MODEL_FILES.living,...FOREST_MODEL_FILES.dead];
+  files.forEach((file,index)=>{
+   const model=models[file].clone(true);model.updateMatrixWorld(true);
+   const box=new THREE.Box3().setFromObject(models[file]),size=new THREE.Vector3();box.getSize(size);
+   const targetHeight=file==='small_tree_rt_1.glb'?2.8:5.2,factor=targetHeight/(Math.max(size.x,size.y,size.z)||1);
+   model.scale.setScalar(factor);model.rotation.y=(index%3)*0.47;
+   const col=index%4,row=Math.floor(index/4),x=(col-1.5)*7,z=(row-.5)*8;
+   model.position.set(x,0,z);
+   const center=box.getCenter(new THREE.Vector3());
+   model.position.x-=center.x*factor;model.position.y-=box.min.y*factor;model.position.z-=center.z*factor;
+   model.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=true}});
+   forestPreviewGroup.add(model);
+  });
+  const p=localXY(origin.lat,origin.lng,origin);
+  forestPreviewGroup.position.set(p[0],terrainHeightAt(origin.lat,origin.lng),-p[1]);
+  scene3d.add(forestPreviewGroup);
+  $('forestStatus').textContent='Vorschau aktiv: alle 8 Originalmodelle stehen im 3D-Fenster. Erneut klicken lädt die Vorschau neu.';
+ }catch(e){$('forestStatus').textContent='Modellvorschau fehlgeschlagen: '+e.message;console.error('Forest model preview',e)}
+ finally{button.disabled=false}
 }
 function generateForestMeshes(){
  if(!threeReady||!scene3d)return;
@@ -548,7 +578,7 @@ async function loadForest(){
  }catch(e){$('forestStatus').textContent='Waldimport fehlgeschlagen: '+e.message;console.error('Forest generation',e)}
  finally{forestBusy=false;$('generateForest').disabled=false}
 }
-$('generateForest').onclick=loadForest;$('clearForest').onclick=clearForest;
+$('generateForest').onclick=loadForest;$('previewForestModels').onclick=previewForestModels;$('clearForest').onclick=()=>{clearForest();clearForestPreview()};
 $('forestDensity').oninput=()=>{$('forestDensityValue').textContent=$('forestDensity').value+' %';if(forestPolygons.length)generateForestMeshes()};
 $('forestScale').oninput=()=>{$('forestScaleValue').textContent=$('forestScale').value+' %';if(forestPolygons.length)generateForestMeshes()};
 $('forestStyle').onchange=()=>{if(forestPolygons.length)generateForestMeshes()};
