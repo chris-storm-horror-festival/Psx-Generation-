@@ -61,8 +61,22 @@
 </main>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
-const $=id=>document.getElementById(id);let map=null;function show(id){['home','roadApp','photoApp'].forEach(x=>$(x).classList.toggle('hidden',x!==id));if(id==='roadApp'&&map)setTimeout(()=>{map.invalidateSize();resizeRoad3D()},180)}
-$('openRoad').onclick=()=>show('roadApp');$('openPhoto').onclick=()=>show('photoApp');$('homeBtn').onclick=()=>show('home');
+const $=id=>document.getElementById(id);let map=null;
+function show(id){
+ const panels=['home','roadApp','photoApp'];
+ panels.forEach(name=>{const el=$(name);if(el)el.classList.toggle('hidden',name!==id)});
+ if(id==='roadApp'){
+  const status=$('roadStatus');if(status)status.textContent='Straßengenerator geöffnet.';
+  if(map)setTimeout(()=>{try{map.invalidateSize();if(typeof resizeRoad3D==='function')resizeRoad3D()}catch(err){console.error('View resize:',err)}},250);
+ }
+}
+function bindNavigation(){
+ const road=$('openRoad'),photo=$('openPhoto'),home=$('homeBtn');
+ if(road){road.addEventListener('click',e=>{e.preventDefault();show('roadApp')});road.onclick=e=>{e.preventDefault();show('roadApp')}}
+ if(photo){photo.addEventListener('click',e=>{e.preventDefault();show('photoApp')});photo.onclick=e=>{e.preventDefault();show('photoApp')}}
+ if(home){home.addEventListener('click',e=>{e.preventDefault();show('home')});home.onclick=e=>{e.preventDefault();show('home')}}
+}
+bindNavigation();
 if(!window.L){console.error('Leaflet konnte nicht geladen werden.');$('map').innerHTML='<div class="note warn">Die Kartenbibliothek konnte nicht geladen werden. Bitte Seite neu laden.</div>';}else{map=L.map('map').setView([50.267,7.974],15);
 // Ausschließlich OpenStreetMap-Kartenkacheln – kein CARTO und kein Satellitenbild.
 const appleRoads=L.tileLayer('https://tile.openstreetmap.de/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'});
