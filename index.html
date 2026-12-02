@@ -50,12 +50,12 @@ appleRoads.on('tileerror',()=>{if(tileFallbackUsed)return;tileFallbackUsed=true;
 appleRoads.addTo(map);
 
 let area=null,areaRect=null,areaPolygon=null,roads=[],roadLayers=L.featureGroup().addTo(map),rectangleDrawer=null,polygonDrawer=null;
-let mobileCornerMode=false,polygonTapMode=false,polygonPoints=[],polygonMarkers=[];let firstCorner=null,cornerMarker=null,secondMarker=null;
+let mobileCornerMode=false,polygonTapMode=false,polygonPoints=[],polygonMarkers=[];let firstCorner=null,secondCorner=null,cornerMarker=null,secondMarker=null;
 const isTouchLayout=()=>window.matchMedia('(pointer:coarse)').matches||window.innerWidth<=760;
 function finishArea(bounds,layer,polygon){
  area=bounds;areaPolygon=(polygon||bounds.getSouthWest()&&[bounds.getSouthWest(),L.latLng(bounds.getSouthWest().lat,bounds.getNorthEast().lng),bounds.getNorthEast(),L.latLng(bounds.getNorthEast().lat,bounds.getSouthWest().lng)]).map(p=>[p.lat,p.lng]);
  if(areaRect)map.removeLayer(areaRect);areaRect=layer||L.rectangle(bounds,{color:'#baff45',weight:3,fillOpacity:.10});if(!map.hasLayer(areaRect))areaRect.addTo(map);
- mobileCornerMode=false;polygonTapMode=false;polygonPoints=[];polygonMarkers.forEach(m=>map.removeLayer(m));polygonMarkers=[];
+ mobileCornerMode=false;polygonTapMode=false;polygonPoints=[];if(window._polygonPreview){map.removeLayer(window._polygonPreview);window._polygonPreview=null}polygonMarkers.forEach(m=>map.removeLayer(m));polygonMarkers=[];
  if(firstCorner){firstCorner=null}if(cornerMarker){map.removeLayer(cornerMarker);cornerMarker=null}if(secondMarker){map.removeLayer(secondMarker);secondMarker=null}
  $('finishPolygon').classList.add('hidden');$('areaMode').classList.remove('active');$('polygonMode').classList.remove('active');
  $('areaMode').textContent='▧ Rechteck neu';$('polygonMode').textContent='⬡ Freiform neu';
