@@ -334,8 +334,8 @@ function buildTexturedOBJ(){
  // Export the same topology-based junction surfaces as the live preview.
  roadJunctions().forEach(j=>{
   const p=localXY(j.lat,j.lon,origin),base=verts.length+1;
-  verts.push([p[0],.145,p[1]]);uvs.push([.2,.3]);
-  j.hull.forEach(q=>{verts.push([p[0]+q[0],.145,p[1]+q[1]]);uvs.push([.2,.3])});
+  verts.push([p[0],.095,p[1]]);uvs.push([.2,.3]);
+  j.hull.forEach(q=>{verts.push([p[0]+q[0],.095,p[1]+q[1]]);uvs.push([.2,.3])});
   for(let k=0;k<j.hull.length;k++)faces.push([base,base+1+k,base+1+(k+1)%j.hull.length]);
  });
  const lines=['# PSX Generation Studio textured road mesh','mtllib psx_roads.mtl','o PSX_Road_Network'];
@@ -404,11 +404,11 @@ function renderRoad3D(){
  junctionTex.anisotropy=renderer3d.capabilities.getMaxAnisotropy();
  const junctionMat=new THREE.MeshStandardMaterial({map:junctionTex,color:0xffffff,roughness:1,side:THREE.DoubleSide});
  junctionList.forEach(j=>{
-  const p=localXY(j.lat,j.lon,origin),jy=.145+terrainHeightAt(j.lat,j.lon),verts=[p[0],jy,-p[1]],uv=[.2,.3],idx=[];
+  const p=localXY(j.lat,j.lon,origin),jy=.08+terrainHeightAt(j.lat,j.lon),verts=[p[0],jy,-p[1]],uv=[.2,.3],idx=[];
   j.hull.forEach(q=>{verts.push(p[0]+q[0],jy,-(p[1]+q[1]));uv.push(.2,.3)});
   for(let k=0;k<j.hull.length;k++)idx.push(0,k+1,(k+1)%j.hull.length+1);
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
-  const patch=new THREE.Mesh(g,junctionMat);patch.position.y=.018;patch.renderOrder=1;roadGroup3d.add(patch);
+  const patch=new THREE.Mesh(g,junctionMat);patch.position.y=.015;patch.renderOrder=1;roadGroup3d.add(patch);
  });
  roads.forEach(r=>{
   const smoothGeo=roadMeshPoints(r);const pts=smoothGeo.map(p=>localXY(p[0],p[1],origin));if(pts.length<2)return;
