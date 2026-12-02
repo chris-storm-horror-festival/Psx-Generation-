@@ -320,6 +320,52 @@ function roadJunctions(){
  });
  return result;
 }
+
+// Find intersections from the actual road polylines as well as shared OSM nodes.
+// This catches crossings where two ways intersect geometrically but do not share
+// an identical node coordinate in the downloaded/ clipped data.
+function findGeometricRoadIntersections(origin){
+ const entries=roads.map((road,index)=>{
+  const pts=(road.points||[]).map(p=>localXY(Number(p[0]),Number(p[1]),origin));
+  if(pts.length<2)return null;
+  const xs=pts.map(p=>p[0]),zs=pts.map(p=>p[1]);
+  return {id:String(road.id??('road-'+index)),width:Number(road.width)||5.5,pts,
+   minX:Math.min(...xs),maxX:Math.max(...xs),minZ:Math.min(...zs),maxZ:Math.max(...zs)};
+ }).filter(Boolean);
+ const found=[];
+ const cross=(ax,az,bx,bz)=>ax*bz-az*bx;
+ for(let i=0;i<entries.length;i++){
+  const a=entries[i];
+  for(let j=i+1;j<entries.length;j++){
+   const b=entries[j];
+   if(a.id===b.id)continue;
+   if(a.maxX+1<a.minX||b.maxX+1<b.minX)continue;
+   if(a.maxX<b.minX-1||b.maxX<a.minX-1||a.maxZ<b.minZ-1||b.maxZ<a.minZ-1)continue;
+   for(let ai=1;ai<a.pts.length;ai++){
+    const p=a.pts[ai-1],r=[a.pts[ai][0]-p[0],a.pts[ai][1]-p[1]],rLen=Math.hypot(r[0],r[1]);
+    if(rLen<.05)continue;
+    for(let bi=1;bi<b.pts.length;bi++){
+     const q=b.pts[bi-1],s=[b.pts[bi][0]-q[0],b.pts[bi][1]-q[1]],sLen=Math.hypot(s[0],s[1]);
+     if(sLen<.05)continue;
+     if(Math.max(p[0],p[0]+r[0])<Math.min(q[0],q[0]+s[0])-1||
+        Math.max(q[0],q[0]+s[0])<Math.min(p[0],p[0]+r[0])-1||
+        Math.max(p[1],p[1]+r[1])<Math.min(q[1],q[1]+s[1])-1||
+        Math.max(q[1],q[1]+s[1])<Math.min(p[1],p[1]+r[1])-1)continue;
+     const den=cross(r[0],r[1],s[0],s[1]);
+     if(Math.abs(den)<rLen*sLen*.18)continue;
+     const qp=[q[0]-p[0],q[1]-p[1]],t=cross(qp[0],qp[1],s[0],s[1])/den,u=cross(qp[0],qp[1],r[0],r[1])/den;
+     if(t<-.001||t>1.001||u<-.001||u>1.001)continue;
+     const hit={x:p[0]+r[0]*t,z:p[1]+r[1]*t,width:Math.max(a.width,b.width),roads:[a.id,b.id]};
+     const existing=found.find(h=>Math.hypot(h.x-hit.x,h.z-hit.z)<2.0);
+     if(existing){existing.width=Math.max(existing.width,hit.width);if(!existing.roads.includes(b.id))existing.roads.push(b.id)}
+     else found.push(hit);
+    }
+   }
+  }
+ }
+ return found;
+}
+
 function isRoundaboutRoad(road){
  const tags=road.tags||{};
  return tags.junction==='roundabout'||tags.junction==='circular'||(road.roundabout===true);
@@ -477,6 +523,23 @@ function renderRoad3D(){
  const junctionMatBase=new THREE.MeshStandardMaterial({map:junctionTexture,color:0xffffff,roughness:1,metalness:0,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
  let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
  const junctionList=roadJunctions();
+ const geometricJunctions=findGeometricRoadIntersections(origin);
+ const junctionMasks=[];
+ junctionList.forEach(j=>{
+  const p=localXY(j.lat,j.lon,origin);
+  const existing=junctionMasks.find(h=>Math.hypot(h.x-p[0],h.z-p[1])<2.0);
+  const width=Math.max(5.5,...j.arms.map(a=>Number(a.width)||5.5));
+  if(existing)existing.width=Math.max(existing.width,width);
+  else junctionMasks.push({x:p[0],z:p[1],lat:j.lat,lon:j.lon,width});
+ });
+ geometricJunctions.forEach(h=>{
+  const existing=junctionMasks.find(p=>Math.hypot(p.x-h.x,p.z-h.z)<2.0);
+  if(existing)existing.width=Math.max(existing.width,h.width);
+  else{
+   const lat=origin.lat+h.z/110540,lon=origin.lng+h.x/(111320*Math.max(.2,Math.cos(origin.lat*Math.PI/180)));
+   junctionMasks.push({x:h.x,z:h.z,lat,lon,width:h.width});
+  }
+ });
  roads.forEach(r=>{
   if(isRoundaboutRoad(r))return;
   const smoothGeo=roadMeshPoints(r),pts=smoothGeo.map(p=>localXY(p[0],p[1],origin));if(pts.length<2)return;
@@ -512,17 +575,16 @@ function renderRoad3D(){
  // Final clean asphalt pad at each real multi-arm node. The previous hull patch
  // could miss long centre-line dashes on curved approaches. This wider circular
  // mask is unmarked asphalt and sits slightly above every incoming road ribbon.
- junctionList.forEach(j=>{
-  const center=localXY(j.lat,j.lon,origin);
-  const maxWidth=Math.max(5.5,...j.arms.map(a=>Number(a.width)||5.5));
-  const radius=Math.max(5.5,maxWidth*0.95+2.0);
-  const segments=32,positions=[center[0],.20+terrainHeightAt(j.lat,j.lon),-center[1]],uvs=[.5,.5],indices=[];
+ junctionMasks.forEach(j=>{
+  const center=[j.x,j.z];
+  const radius=Math.max(7.0,j.width*1.25+2.5);
+  const segments=40,positions=[center[0],.24+terrainHeightAt(j.lat,j.lon),-center[1]],uvs=[.5,.5],indices=[];
   for(let k=0;k<segments;k++){
    const angle=(k/segments)*Math.PI*2;
    const dx=Math.cos(angle)*radius,dz=Math.sin(angle)*radius;
    const lat=j.lat+dz/110540;
    const lon=j.lon+dx/(111320*Math.max(.2,Math.cos(j.lat*Math.PI/180)));
-   const y=.20+terrainHeightAt(lat,lon);
+   const y=.24+terrainHeightAt(lat,lon);
    positions.push(center[0]+dx,y,-(center[1]+dz));
    uvs.push(.5+dx/24,.5+dz/24);
   }
@@ -532,14 +594,15 @@ function renderRoad3D(){
   g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
   g.setIndex(indices);g.computeVertexNormals();
   const pad=new THREE.Mesh(g,junctionMatBase.clone());
-  pad.renderOrder=10000;
+  pad.material.depthTest=true;pad.material.depthWrite=true;
+  pad.renderOrder=20000;
   pad.frustumCulled=false;
   pad.receiveShadow=false;
   roadGroup3d.add(pad);
  });
  if(terrainData){const {bounds,width,height,values}=terrainData,positions=[],uvs=[],indices=[];for(let y=0;y<height;y++)for(let x=0;x<width;x++){const lat=bounds.north-(bounds.north-bounds.south)*y/(height-1),lon=bounds.west+(bounds.east-bounds.west)*x/(width-1),p=localXY(lat,lon,origin),elev=values[y*width+x]-terrainData.min;positions.push(p[0],elev-.04,-p[1]);uvs.push(x/(width-1),y/(height-1));minX=Math.min(minX,p[0]);maxX=Math.max(maxX,p[0]);minZ=Math.min(minZ,p[1]);maxZ=Math.max(maxZ,p[1])}for(let y=0;y<height-1;y++)for(let x=0;x<width-1;x++){const a=y*width+x,b=a+1,c=a+width,d=c+1;indices.push(a,c,b,b,c,d)}const tg=new THREE.BufferGeometry();tg.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));tg.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));tg.setIndex(indices);tg.computeVertexNormals();const tm=new THREE.Mesh(tg,new THREE.MeshStandardMaterial({color:0x71805a,roughness:1,side:THREE.DoubleSide}));tm.receiveShadow=true;tm.renderOrder=-5;roadGroup3d.add(tm)}
  if(roads.length&&Number.isFinite(minX)){target3d.set((minX+maxX)/2,0,-(minZ+maxZ)/2);distance3d=Math.max(20,Math.max(maxX-minX,maxZ-minZ)*1.3);updateCamera3D()}
- $('view3dStatus').textContent=roads.length?roads.length+' Straßenabschnitte · '+junctionList.length+' Kreuzungspunkte erkannt'+(terrainData?' · Terrain aktiv':'')+' · PSX-Textur aktiv':'Noch keine Straßen geladen';
+ $('view3dStatus').textContent=roads.length?roads.length+' Straßenabschnitte · '+junctionList.length+' OSM-Knoten · '+junctionMasks.length+' Kreuzungen maskiert'+(terrainData?' · Terrain aktiv':'')+' · PSX-Textur aktiv':'Noch keine Straßen geladen';
  renderBuildings3D();
 }
 
