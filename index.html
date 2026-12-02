@@ -25,7 +25,7 @@
 <div class="toolbar"><button id="generateForest" class="primary">🌲 Wald erkennen & generieren</button><button id="previewForestModels">👁 Originalmodelle anzeigen</button><button id="clearForest">Wald entfernen</button></div>
 <div class="grid"><div><label>Baumdichte</label><input id="forestDensity" type="range" min="10" max="100" step="5" value="55"><span class="muted" id="forestDensityValue">55 %</span></div><div><label>Baumgröße</label><input id="forestScale" type="range" min="60" max="160" step="5" value="100"><span class="muted" id="forestScaleValue">100 %</span></div></div>
 <div class="grid"><div><label>Waldstil</label><select id="forestStyle"><option value="mixed">Gemischter Wald</option><option value="conifer">Nadelwald</option><option value="deciduous">Laubwald</option><option value="dead">Abgestorbener Wald</option></select></div><div><label>Max. Bäume</label><select id="forestLimit"><option value="500">500 – leicht</option><option value="1200" selected>1.200 – normal</option><option value="2500">2.500 – dicht</option></select></div></div>
-<div class="muted" id="forestStatus">Noch kein Wald generiert.</div></div><div class="building-beta">
+<div class="building-progress forest-progress"><div class="building-progress-head"><span id="forestProgressLabel">Bereit</span><strong id="forestProgressPct">0 %</strong></div><div class="building-progress-track"><div id="forestProgressFill"></div></div></div><div class="muted" id="forestStatus">Noch kein Wald generiert.</div></div><div class="building-beta">
  <h3>🏠 Gebäude-Generierung (BETA)</h3>
  <p class="muted">Erkennt Gebäudegrundrisse aus OpenStreetMap und erstellt einfache 3D-Häuser.</p>
  <div class="toolbar"><button id="generateBuildings" class="primary">Gebäude erkennen & generieren</button><button id="clearBuildings">Gebäude entfernen</button></div>
@@ -285,22 +285,10 @@ function roadJunctions(){
 }
 function roadJunctionKey(p){return Number(p[0]).toFixed(6)+','+Number(p[1]).toFixed(6)}
 function roadMeshPoints(road){
- const raw=road.points||[];if(raw.length<2)return raw;
- const pts=smoothRoadPoints(raw).map(p=>[p[0],p[1]]);
- const junctions=roadJunctions(),lookup=new Map(junctions.map(j=>[roadJunctionKey([j.lat,j.lon]),j]));
- const width=Number(road.width)||5.5;
- const trimEnd=(atStart)=>{
-  const rawPoint=atStart?raw[0]:raw[raw.length-1],j=lookup.get(roadJunctionKey(rawPoint));if(!j)return;
-  const reach=Math.max(1.0,Math.min(width*.46,3.8));
-  let remaining=reach;
-  if(atStart){
-   let i=0;while(i<pts.length-1&&remaining>0){const a=pts[i],b=pts[i+1],dx=(b[0]-a[0])*111320*Math.cos(a[0]*Math.PI/180),dy=(b[1]-a[1])*110540,len=Math.hypot(dx,dy);if(len<.01){pts.splice(i,1);continue}if(len>remaining){const t=remaining/len;pts[i]=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];remaining=0}else{remaining-=len;i++;} }if(i>0)pts.splice(0,i);
-  }else{
-   let i=pts.length-1;while(i>0&&remaining>0){const a=pts[i],b=pts[i-1],dx=(b[0]-a[0])*111320*Math.cos(a[0]*Math.PI/180),dy=(b[1]-a[1])*110540,len=Math.hypot(dx,dy);if(len<.01){pts.splice(i,1);i--;continue}if(len>remaining){const t=remaining/len;pts[i]=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];remaining=0}else{remaining-=len;i--}}if(i<pts.length-1)pts.splice(i+1);
-  }
- };
- trimEnd(true);trimEnd(false);
- return pts;
+ // Keep every road ribbon connected to its original OSM endpoint.
+ // Junction overlays created oversized triangular caps; overlapping ribbons form cleaner crossings.
+ const raw=road.points||[];
+ return raw.length<2?raw:smoothRoadPoints(raw).map(p=>[p[0],p[1]]);
 }
 function roadRibbonOffset(pts,i,halfWidth){
  const p=pts[i],prev=pts[Math.max(0,i-1)],next=pts[Math.min(pts.length-1,i+1)];
@@ -356,13 +344,6 @@ function buildTexturedOBJ(){
   for(let i=1;i<pts.length;i++){
    faces.push([left[i-1],right[i-1],right[i]],[left[i-1],right[i],left[i]]);
   }
- });
- // Export the same topology-based junction surfaces as the live preview.
- roadJunctions().forEach(j=>{
-  const p=localXY(j.lat,j.lon,origin),base=verts.length+1;
-  verts.push([p[0],.095,p[1]]);uvs.push([.2,.3]);
-  j.hull.forEach(q=>{verts.push([p[0]+q[0],.095,p[1]+q[1]]);uvs.push([.2,.3])});
-  for(let k=0;k<j.hull.length;k++)faces.push([base,base+1+k,base+1+(k+1)%j.hull.length]);
  });
  const lines=['# PSX Generation Studio textured road mesh','mtllib psx_roads.mtl','o PSX_Road_Network'];
  verts.forEach(v=>lines.push('v '+v.map(n=>n.toFixed(4)).join(' ')));
@@ -425,17 +406,6 @@ function renderRoad3D(){
  const mat=new THREE.MeshStandardMaterial({map:roadTexture,color:0xffffff,roughness:1,metalness:0,side:THREE.DoubleSide});
  let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
  const junctionList=roadJunctions();
- const junctionCanvas=makeTexture(true),junctionTex=new THREE.CanvasTexture(junctionCanvas);
- junctionTex.wrapS=THREE.RepeatWrapping;junctionTex.wrapT=THREE.RepeatWrapping;
- junctionTex.anisotropy=renderer3d.capabilities.getMaxAnisotropy();
- const junctionMat=new THREE.MeshStandardMaterial({map:junctionTex,color:0xffffff,roughness:1,side:THREE.DoubleSide});
- junctionList.forEach(j=>{
-  const p=localXY(j.lat,j.lon,origin),jy=.08+terrainHeightAt(j.lat,j.lon),verts=[p[0],jy,-p[1]],uv=[.2,.3],idx=[];
-  j.hull.forEach(q=>{verts.push(p[0]+q[0],jy,-(p[1]+q[1]));uv.push(.2,.3)});
-  for(let k=0;k<j.hull.length;k++)idx.push(0,k+1,(k+1)%j.hull.length+1);
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
-  const patch=new THREE.Mesh(g,junctionMat);patch.position.y=.015;patch.renderOrder=1;roadGroup3d.add(patch);
- });
  roads.forEach(r=>{
   const smoothGeo=roadMeshPoints(r);const pts=smoothGeo.map(p=>localXY(p[0],p[1],origin));if(pts.length<2)return;
   const positions=[],uvs=[],indices=[];let distance=0;
@@ -462,7 +432,8 @@ let forestGroup3d=null,forestPolygons=[],forestBusy=false;
 function clearForestMeshes(){
  if(forestGroup3d&&scene3d){scene3d.remove(forestGroup3d);forestGroup3d.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()});forestGroup3d=null}
 }
-function clearForest(){clearForestMeshes();forestPolygons=[];$('forestStatus').textContent='Wald entfernt.';
+function setForestProgress(value,label){const pct=Math.max(0,Math.min(100,Math.round(value)));$('forestProgressFill').style.width=pct+'%';$('forestProgressPct').textContent=pct+' %';$('forestProgressLabel').textContent=label||'Wird generiert …'}
+function clearForest(){clearForestMeshes();forestPolygons=[];setForestProgress(0,'Bereit');$('forestStatus').textContent='Wald entfernt.';
 }
 function forestPointInPoly(lat,lon,poly){
  let inside=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if(((a[1]>lon)!==(b[1]>lon))&&(lat<(b[0]-a[0])*(lon-a[1])/(b[1]-a[1]||1e-12)+a[0]))inside=!inside}return inside;
@@ -517,50 +488,47 @@ async function previewForestModels(){
  }catch(e){$('forestStatus').textContent='Modellvorschau fehlgeschlagen: '+e.message;console.error('Forest model preview',e)}
  finally{button.disabled=false}
 }
-function generateForestMeshes(){
+async function generateForestMeshes(){
  if(!threeReady||!scene3d)return;
  if(forestGroup3d)clearForestMeshes();
  forestGroup3d=new THREE.Group();forestGroup3d.name='PSX Forest · Original Retro Tree Pack';
  const origin=area?area.getCenter():map.getCenter(),style=$('forestStyle').value,scale=Number($('forestScale').value)/100;
- const max=Number($('forestLimit').value),density=Number($('forestDensity').value)/100;
- const deadOnly=style==='dead';
+ const max=Number($('forestLimit').value),density=Number($('forestDensity').value)/100,deadOnly=style==='dead';
  const batches=[];let total=0,seed=73421;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
  for(const poly of forestPolygons){
   if(poly.length<4)continue;const lats=poly.map(p=>p[0]),lons=poly.map(p=>p[1]),minLat=Math.min(...lats),maxLat=Math.max(...lats),minLon=Math.min(...lons),maxLon=Math.max(...lons);
   const areaM=Math.max(1,(maxLat-minLat)*110540*(maxLon-minLon)*111320*Math.cos(origin.lat*Math.PI/180));
   const count=Math.min(max-total,Math.max(3,Math.floor(areaM/125*density)));
   let accepted=0,tries=0;while(accepted<count&&tries<count*18){tries++;const lat=minLat+rnd()*(maxLat-minLat),lon=minLon+rnd()*(maxLon-minLon);if(!forestPointInPoly(lat,lon,poly)||!buildingInsideSelection(lat,lon))continue;
-   const files=deadOnly?FOREST_MODEL_FILES.dead:FOREST_MODEL_FILES.living;
-   const file=files[Math.floor(rnd()*files.length)];
+   const files=deadOnly?FOREST_MODEL_FILES.dead:FOREST_MODEL_FILES.living,file=files[Math.floor(rnd()*files.length)];
    batches.push({lat,lon,file,scale:(.72+rnd()*.62)*scale,rotation:rnd()*Math.PI*2});accepted++;
   }total+=accepted;if(total>=max)break;
  }
- if(!batches.length){$('forestStatus').textContent='Keine Baumpositionen innerhalb der Waldflächen gefunden.';return}
- $('forestStatus').textContent='Lade Originalmodelle aus dem Retro Tree Pack …';
- loadForestModels().then(models=>{
-  if(!forestGroup3d||!scene3d)return;
-  const boxCache={};
-  for(const tree of batches){
-   const source=models[tree.file];if(!source)continue;
-   let model=source.clone(true);
-   model.updateMatrixWorld(true);
-   let box=boxCache[tree.file];
-   if(!box){box=new THREE.Box3().setFromObject(source);boxCache[tree.file]=box}
-   const size=new THREE.Vector3();box.getSize(size);
-   const maxDim=Math.max(size.x,size.y,size.z)||1,targetHeight=tree.file==='small_tree_rt_1.glb'?2.8:5.2;
-   const factor=targetHeight/maxDim*tree.scale;
-   model.scale.setScalar(factor);model.rotation.y=tree.rotation;
-   const p=localXY(tree.lat,tree.lon,origin),e=terrainHeightAt(tree.lat,tree.lon);
-   model.position.set(p[0],e,-p[1]);
-   const center=new THREE.Vector3();box.getCenter(center);
-   model.position.x-=center.x*factor;model.position.y-=box.min.y*factor;model.position.z-=center.z*factor;
-   model.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=true}});
-   forestGroup3d.add(model);
+ if(!batches.length){setForestProgress(0,'Keine Bäume');$('forestStatus').textContent='Keine Baumpositionen innerhalb der Waldflächen gefunden.';return}
+ setForestProgress(5,'Baummodelle laden');$('forestStatus').textContent='Lade Originalmodelle aus dem Retro Tree Pack …';
+ try{
+  const models=await loadForestModels();if(!forestGroup3d||!scene3d)return;
+  setForestProgress(10,'Bäume platzieren');const boxCache={},chunkSize=24;
+  for(let offset=0;offset<batches.length;offset+=chunkSize){
+   for(const tree of batches.slice(offset,offset+chunkSize)){
+    const source=models[tree.file];if(!source)continue;
+    const model=source.clone(true);model.updateMatrixWorld(true);
+    let box=boxCache[tree.file];if(!box){box=new THREE.Box3().setFromObject(source);boxCache[tree.file]=box}
+    const size=new THREE.Vector3();box.getSize(size);
+    const factor=(tree.file==='small_tree_rt_1.glb'?2.8:5.2)/(Math.max(size.x,size.y,size.z)||1)*tree.scale;
+    model.scale.setScalar(factor);model.rotation.y=tree.rotation;
+    const p=localXY(tree.lat,tree.lon,origin),e=terrainHeightAt(tree.lat,tree.lon);model.position.set(p[0],e,-p[1]);
+    const center=box.getCenter(new THREE.Vector3());model.position.x-=center.x*factor;model.position.y-=box.min.y*factor;model.position.z-=center.z*factor;
+    model.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=true}});forestGroup3d.add(model);
+   }
+   const done=Math.min(batches.length,offset+chunkSize);
+   setForestProgress(10+done/batches.length*90,'Bäume platzieren');
+   $('forestStatus').textContent=done+' von '+batches.length+' Bäumen erstellt …';
+   await new Promise(resolve=>requestAnimationFrame(resolve));
   }
-  scene3d.add(forestGroup3d);
-  $('forestStatus').textContent+='';
-  $('forestStatus').textContent+batches.length+' Originalbäume aus dem Retro Tree Pack generiert · '+forestPolygons.length+' Waldflächen · '+Object.keys(models).length+' GLB-Modelle geladen.';
- }).catch(e=>{$('forestStatus').textContent='Originalmodelle konnten nicht geladen werden: '+e.message;console.error('Forest GLB loading',e)});
+  scene3d.add(forestGroup3d);setForestProgress(100,'Fertig');
+  $('forestStatus').textContent=batches.length+' Originalbäume aus dem Retro Tree Pack generiert · '+forestPolygons.length+' Waldflächen · '+Object.keys(models).length+' GLB-Modelle geladen.';
+ }catch(e){setForestProgress(0,'Fehler');$('forestStatus').textContent='Originalmodelle konnten nicht geladen werden: '+e.message;console.error('Forest GLB loading',e)}
 }
 
 async function loadForest(){
@@ -572,7 +540,7 @@ async function loadForest(){
  try{
   let data=null;for(const endpoint of endpoints){const c=new AbortController(),t=setTimeout(()=>c.abort(),30000);try{const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'data='+encodeURIComponent(query),signal:c.signal,cache:'no-store'});if(!response.ok)throw Error('HTTP '+response.status);data=await response.json();break}catch(e){error=e.name==='AbortError'?'Zeitüberschreitung':e.message}finally{clearTimeout(t)}}
   if(!data)throw Error(error);
-  forestPolygons=(data.elements||[]).filter(x=>x.type==='way'&&x.geometry?.length>=4).map(x=>x.geometry.map(p=>[Number(p.lat),Number(p.lon)]));
+  forestPolygons=(data.elements||[]).filter(x=>x.type==='way'&&x.geometry?.length>=4).map(x=>x.geometry.map(p=>[Number(p.lat),Number(p.lon)]));setForestProgress(3,'Waldflächen gefunden');
   if(!forestPolygons.length)throw Error('Keine kartierten Waldflächen im Auswahlgebiet gefunden.');
   generateForestMeshes();
  }catch(e){$('forestStatus').textContent='Waldimport fehlgeschlagen: '+e.message;console.error('Forest generation',e)}
