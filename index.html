@@ -247,6 +247,20 @@ function buildTexturedOBJ(){
    faces.push([left[i-1],right[i-1],right[i]],[left[i-1],right[i],left[i]]);
   }
  });
+ // Export the same unmarked asphalt junction pads used by the live 3D preview.
+ const junctions=new Map();
+ roads.forEach((road,ri)=>road.points.forEach(p=>{
+  const key=Number(p[0]).toFixed(5)+','+Number(p[1]).toFixed(5);
+  if(!junctions.has(key))junctions.set(key,{lat:Number(p[0]),lon:Number(p[1]),roads:new Set(),width:0});
+  const j=junctions.get(key);j.roads.add(ri);j.width=Math.max(j.width,Number(road.width)||5.5);
+ }));
+ junctions.forEach(j=>{
+  if(j.roads.size<2)return;
+  const p=localXY(j.lat,j.lon,origin),radius=Math.max(2.4,j.width*.78),segments=20,base=verts.length;
+  verts.push([p[0],.14,p[1]]);uvs.push([.5,.25]);
+  for(let k=0;k<segments;k++){const a=k/segments*Math.PI*2;verts.push([p[0]+Math.cos(a)*radius,.14,p[1]+Math.sin(a)*radius]);uvs.push([.5,.25])}
+  for(let k=0;k<segments;k++)faces.push([base+1,base+2+k,base+2+((k+1)%segments)]);
+ });
  const lines=['# PSX Generation Studio textured road mesh','mtllib psx_roads.mtl','o PSX_Road_Network'];
  verts.forEach(v=>lines.push('v '+v.map(n=>n.toFixed(4)).join(' ')));
  uvs.forEach(v=>lines.push('vt '+v.map(n=>n.toFixed(5)).join(' ')));
