@@ -321,16 +321,15 @@ function renderRoad3D(){
  const mat=new THREE.MeshStandardMaterial({map:roadTexture,color:0xffffff,roughness:1,metalness:0,side:THREE.DoubleSide});
  let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
  const junctionList=roadJunctions();
- const junctionCanvas=makeTexture(true),junctionTex=new THREE.CanvasTexture(junctionCanvas);
- junctionTex.wrapS=THREE.RepeatWrapping;junctionTex.wrapT=THREE.RepeatWrapping;
- junctionTex.anisotropy=renderer3d.capabilities.getMaxAnisotropy();
- const junctionMat=new THREE.MeshStandardMaterial({map:junctionTex,color:0xffffff,roughness:1,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+ const junctionMats={};
+ ['tee','cross','y','branch'].forEach(type=>{const tex=new THREE.CanvasTexture(makeRoadTile(type));tex.wrapS=THREE.ClampToEdgeWrapping;tex.wrapT=THREE.ClampToEdgeWrapping;tex.anisotropy=renderer3d.capabilities.getMaxAnisotropy();junctionMats[type]=new THREE.MeshStandardMaterial({map:tex,color:0xffffff,roughness:1,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})});
  junctionList.forEach(j=>{
+  const type=j.arms.length>=4?'cross':(j.arms.length===3?'tee':'branch');
   const p=localXY(j.lat,j.lon,origin),verts=[p[0],.145,-p[1]],uv=[.5,.5],idx=[];
   j.hull.forEach(q=>{verts.push(p[0]+q[0],.145,-(p[1]+q[1]));uv.push(.5+q[0]/24,.5+q[1]/24)});
   for(let k=0;k<j.hull.length;k++)idx.push(0,k+1,(k+1)%j.hull.length+1);
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
-  const patch=new THREE.Mesh(g,junctionMat);patch.renderOrder=999;roadGroup3d.add(patch);
+  const patch=new THREE.Mesh(g,junctionMats[type]||junctionMats.cross);patch.renderOrder=999;roadGroup3d.add(patch);
  });
  roads.forEach(r=>{
   const pts=smoothRoadPoints(r.points).map(p=>localXY(p[0],p[1],origin));if(pts.length<2)return;
@@ -344,7 +343,11 @@ function renderRoad3D(){
    if(i>0){const k=i*2;indices.push(k-2,k-1,k,k-1,k+1,k)}
   }
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));g.setIndex(indices);g.computeVertexNormals();
-  const roadMat=mat.clone();roadMat.polygonOffset=true;roadMat.polygonOffsetFactor=-1;roadMat.polygonOffsetUnits=-1;const mesh=new THREE.Mesh(g,roadMat);mesh.receiveShadow=true;mesh.renderOrder=roadGroup3d.children.length+1;roadGroup3d.add(mesh);
+  let turn=0;for(let i=1;i<pts.length-1;i++){const a=pts[i-1],b=pts[i],c=pts[i+1];turn+=((b[0]-a[0])*(c[1]-b[1])-(b[1]-a[1])*(c[0]-b[0]))}
+  const tileType=Math.abs(turn)>.00001?(turn>0?'curveL':'curveR'):'straight';
+  const tileTex=new THREE.CanvasTexture(makeRoadTile(tileType));tileTex.wrapS=THREE.RepeatWrapping;tileTex.wrapT=THREE.RepeatWrapping;tileTex.anisotropy=renderer3d.capabilities.getMaxAnisotropy();
+  const roadTileMat=new THREE.MeshStandardMaterial({map:tileTex,color:0xffffff,roughness:1,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+  const mesh=new THREE.Mesh(g,roadTileMat);mesh.receiveShadow=true;mesh.renderOrder=roadGroup3d.children.length+1;roadGroup3d.add(mesh);
  });
  if(roads.length&&Number.isFinite(minX)){target3d.set((minX+maxX)/2,0,-(minZ+maxZ)/2);distance3d=Math.max(20,Math.max(maxX-minX,maxZ-minZ)*1.3);updateCamera3D()}
  $('view3dStatus').textContent=roads.length?roads.length+' Straßenabschnitte · '+junctionList.length+' Kreuzungspunkte erkannt · PSX-Textur aktiv':'Noch keine Straßen geladen';
