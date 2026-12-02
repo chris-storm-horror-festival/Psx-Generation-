@@ -316,7 +316,31 @@ function updateCamera3D(){if(!camera3d)return;const cp=Math.cos(pitch3d),sp=Math
 function fitRoad3D(){if(!roads.length)return;let all=roads.flatMap(r=>r.points.map(p=>localXY(p[0],p[1],area?area.getCenter():map.getCenter())));if(!all.length)return;let minX=Math.min(...all.map(p=>p[0])),maxX=Math.max(...all.map(p=>p[0])),minZ=Math.min(...all.map(p=>p[1])),maxZ=Math.max(...all.map(p=>p[1]));target3d.set((minX+maxX)/2,0,-(minZ+maxZ)/2);distance3d=Math.max(25,Math.max(maxX-minX,maxZ-minZ)*1.25);updateCamera3D()}
 function smoothHeightGrid(values,w,h,passes){let a=values.slice();for(let p=0;p<passes;p++){const b=a.slice();for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x;b[i]=(a[i]*4+a[i-1]+a[i+1]+a[i-w]+a[i+w])/8}a=b}return a}
 function terrainHeightAt(lat,lon){if(!terrainData)return 0;const {bounds,width,height,values,min}=terrainData,fx=Math.max(0,Math.min(width-1,(lon-bounds.west)/(bounds.east-bounds.west)*(width-1))),fy=Math.max(0,Math.min(height-1,(bounds.north-lat)/(bounds.north-bounds.south)*(height-1))),x0=Math.floor(fx),y0=Math.floor(fy),x1=Math.min(width-1,x0+1),y1=Math.min(height-1,y0+1),tx=fx-x0,ty=fy-y0,a=values[y0*width+x0]*(1-tx)+values[y0*width+x1]*tx,b=values[y1*width+x0]*(1-tx)+values[y1*width+x1]*tx;return a*(1-ty)+b*ty-min}
-async function generateTerrainBeta(){if(!area){alert('Bitte zuerst ein Gebiet auf der Karte markieren.');return}if(terrainBusy)return;terrainBusy=true;const btn=$('generateTerrain');btn.disabled=true;btn.textContent='Höhendaten laden …';const bounds={south:area.getSouth(),north:area.getNorth(),west:area.getWest(),east:area.getEast()},width=18,height=18,coords=[];for(let y=0;y<height;y++)for(let x=0;x<width;x++)coords.push([bounds.north-(bounds.north-bounds.south)*y/(height-1),bounds.west+(bounds.east-bounds.west)*x/(width-1)]);try{const values=[];for(let i=0;i<coords.length;i+=100){const batch=coords.slice(i,i+100),locations=batch.map(p=>p[0].toFixed(6)+','+p[1].toFixed(6)).join('|');let res=await fetch('https://api.opentopodata.org/v1/eudem25m?locations='+encodeURIComponent(locations));if(!res.ok)res=await fetch('https://api.opentopodata.org/v1/srtm90m?locations='+encodeURIComponent(locations));if(!res.ok)throw Error('Höhendaten-Server nicht erreichbar: '+res.status);const data=await res.json();if(!data.results||data.results.length!==batch.length)throw Error('Unvollständige Höhenwerte');data.results.forEach(v=>{if(!Number.isFinite(v.elevation))throw Error('Höhenwert fehlt');values.push(v.elevation)})}const min=Math.min(...values),max=Math.max(...values);terrainData={bounds,width,height,rawValues:values.slice(),values:smoothHeightGrid(values,width,height,Number($('terrainSmooth').value)||0),min,max};renderRoad3D();$('terrainStatus').textContent='Terrain aktiv · '+Math.round(min)+'–'+Math.round(max)+' m ü. NHN · 18×18 Höhenpunkte · OpenTopoData';btn.textContent='Terrain aktualisieren (BETA)'}catch(e){console.error(e);$('terrainStatus').textContent='Terrain-Fehler: '+e.message;btn.textContent='⛰ Terrain generieren (BETA)';alert('Terrain-Beta: '+e.message)}finally{terrainBusy=false;btn.disabled=false}}
+async function generateTerrainBeta(){
+ if(!area){alert('Bitte zuerst ein Gebiet auf der Karte markieren.');return}
+ if(terrainBusy)return;
+ terrainBusy=true;const btn=$('generateTerrain');btn.disabled=true;btn.textContent='Höhendaten laden …';
+ const bounds={south:area.getSouth(),north:area.getNorth(),west:area.getWest(),east:area.getEast()},width=18,height=18,coords=[];
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++)coords.push([bounds.north-(bounds.north-bounds.south)*y/(height-1),bounds.west+(bounds.east-bounds.west)*x/(width-1)]);
+ try{
+  const values=[];
+  for(let i=0;i<coords.length;i+=100){
+   const batch=coords.slice(i,i+100),lat=batch.map(p=>p[0].toFixed(6)).join(','),lon=batch.map(p=>p[1].toFixed(6)).join(',');
+   const url='https://api.open-meteo.com/v1/elevation?latitude='+encodeURIComponent(lat)+'&longitude='+encodeURIComponent(lon);
+   const res=await fetch(url,{headers:{Accept:'application/json'}});
+   if(!res.ok)throw Error('Open-Meteo Höhenservice antwortet mit HTTP '+res.status);
+   const data=await res.json();
+   if(!Array.isArray(data.elevation)||data.elevation.length!==batch.length)throw Error('Höhendaten unvollständig (Open-Meteo).');
+   data.elevation.forEach(v=>{if(!Number.isFinite(v))throw Error('Höhenwert fehlt.');values.push(v)});
+  }
+  const min=Math.min(...values),max=Math.max(...values);
+  terrainData={bounds,width,height,rawValues:values.slice(),values:smoothHeightGrid(values,width,height,Number($('terrainSmooth').value)||0),min,max};
+  renderRoad3D();
+  $('terrainStatus').textContent='Terrain aktiv · '+Math.round(min)+'–'+Math.round(max)+' m ü. NHN · 18×18 Höhenpunkte · Open-Meteo';
+  btn.textContent='Terrain aktualisieren (BETA)';
+ }catch(e){console.error(e);$('terrainStatus').textContent='Terrain-Fehler: '+e.message;btn.textContent='⛰ Terrain generieren (BETA)';alert('Terrain-Beta: '+e.message)}
+ finally{terrainBusy=false;btn.disabled=false}
+}
 $('generateTerrain').onclick=generateTerrainBeta;
 $('terrainSmooth').oninput=()=>{if(!terrainData)return;terrainData.values=smoothHeightGrid(terrainData.rawValues,terrainData.width,terrainData.height,Number($('terrainSmooth').value)||0);renderRoad3D();$('terrainStatus').textContent='Gelände geglättet · '+Math.round(terrainData.min)+'–'+Math.round(terrainData.max)+' m ü. NHN'};
 function renderRoad3D(){
@@ -342,13 +366,13 @@ function renderRoad3D(){
   const patch=new THREE.Mesh(g,junctionMat);patch.renderOrder=999;roadGroup3d.add(patch);
  });
  roads.forEach(r=>{
-  const pts=smoothRoadPoints(r.points).map(p=>localXY(p[0],p[1],origin));if(pts.length<2)return;
+  const smoothGeo=smoothRoadPoints(r.points);const pts=smoothGeo.map(p=>localXY(p[0],p[1],origin));if(pts.length<2)return;
   const positions=[],uvs=[],indices=[];let distance=0;
   for(let i=0;i<pts.length;i++){
    const prev=pts[Math.max(0,i-1)],next=pts[Math.min(pts.length-1,i+1)],dx=next[0]-prev[0],dz=next[1]-prev[1],len=Math.hypot(dx,dz)||1,nx=-dz/len,nz=dx/len,w=(Number(r.width)||5.5)/2;
    if(i>0)distance+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);
    const lx=pts[i][0]+nx*w,lz=pts[i][1]+nz*w,rx=pts[i][0]-nx*w,rz=pts[i][1]-nz*w;
-   const elev=terrainHeightAt(r.points[i][0],r.points[i][1]);positions.push(lx,.08+elev,-lz,rx,.08+elev,-rz);const texLength=Math.max(4,Number($('roadTexScale')?.value)||14);uvs.push(0,distance/texLength,1,distance/texLength);
+   const elev=terrainHeightAt(smoothGeo[i][0],smoothGeo[i][1]);positions.push(lx,.08+elev,-lz,rx,.08+elev,-rz);const texLength=Math.max(4,Number($('roadTexScale')?.value)||14);uvs.push(0,distance/texLength,1,distance/texLength);
    minX=Math.min(minX,lx,rx);maxX=Math.max(maxX,lx,rx);minZ=Math.min(minZ,lz,rz);maxZ=Math.max(maxZ,lz,rz);
    if(i>0){const k=i*2;indices.push(k-2,k-1,k,k-1,k+1,k)}
   }
