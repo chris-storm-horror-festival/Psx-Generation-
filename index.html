@@ -375,7 +375,7 @@ function buildTexturedOBJ(){
 function roadMtl(){
  const surf=$('surface').value;
  const rgb=surf==='concrete'?'0.48 0.49 0.47':surf==='cobble'?'0.39 0.37 0.33':surf==='patch'?'0.25 0.26 0.26':'0.20 0.22 0.23';
- return ['# PSX Generation Studio textured material','newmtl PSX_Road_Surface','Ka 0.08 0.08 0.08','Kd '+rgb,'Ks 0.03 0.03 0.03','Ns 8','illum 2','map_Kd psx_road_texture.png',''].join('\n');
+ return ['# PSX Generation Studio clean road material','newmtl PSX_Road_Surface','Ka 0.08 0.08 0.08','Kd '+rgb,'Ks 0.03 0.03 0.03','Ns 8','illum 2',''].join('\n');
 }
 
 // --- 3D road viewport: real road-strip meshes built from imported OSM polylines ---
@@ -422,7 +422,7 @@ function renderRoad3D(){
  roadTexture.wrapS=THREE.RepeatWrapping;roadTexture.wrapT=THREE.RepeatWrapping;
  roadTexture.repeat.set(1,1);roadTexture.anisotropy=renderer3d.capabilities.getMaxAnisotropy();
  roadTexture.needsUpdate=true;
- const mat=new THREE.MeshStandardMaterial({map:roadTexture,color:0xffffff,roughness:1,metalness:0,side:THREE.DoubleSide});
+ const mat=new THREE.MeshStandardMaterial({map:null,color:0x55595b,roughness:1,metalness:0,side:THREE.DoubleSide});
  let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
  const junctionList=roadJunctions();
  roads.forEach(r=>{
