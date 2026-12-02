@@ -26,7 +26,7 @@
 </section>
 <aside class="panel"><h2>Gebiet & Straßen</h2><label>Suchort</label><input id="placeInput" value="Katzenelnbogen, Deutschland"><label>Straßenbreite (m)</label><input id="roadWidth" type="number" value="5.5" min="1" max="35" step=".25">
 <div class="grid"><div><label>PSX-Detail</label><select id="detail"><option value="low">PS1 niedrig</option><option value="mid" selected>PS1 mittel</option><option value="high">PS1 hoch</option></select></div><div><label>Oberfläche</label><select id="surface"><option value="asphalt">Deutscher Asphalt</option><option value="patch">Reparierter Asphalt</option><option value="concrete">Betonplatten</option><option value="cobble">Kopfsteinpflaster</option></select></div></div>
-<h2>PSX-Textur</h2><canvas id="texPreview" width="128" height="128"></canvas><div class="grid"><div><label>Auflösung</label><select id="texSize"><option>32</option><option selected>64</option><option>128</option><option>256</option></select></div><div><label>Abnutzung</label><input id="wear" type="range" min="0" max="100" value="45"></div></div><label>Texturgröße / Musterlänge</label><input id="roadTexScale" type="range" min="4" max="32" step="1" value="14"><div class="muted" id="roadTexScaleValue">14 m pro Texturmuster</div><button id="regenTexture">Textur neu erzeugen</button>
+<h2>Kurven & Straßenqualität</h2><label>Kurvenglättung</label><input id="roadSmooth" type="range" min="0" max="100" step="5" value="35"><div class="muted" id="roadSmoothValue">35 % · Vorschau aktiv</div><div class="note">Glättet harte Knicke in den importierten Linien. Die Vorschau im 3D-Viewer und der spätere Export verwenden dieselbe Einstellung.</div><h2>PSX-Textur</h2><canvas id="texPreview" width="128" height="128"></canvas><div class="grid"><div><label>Auflösung</label><select id="texSize"><option>32</option><option selected>64</option><option>128</option><option>256</option></select></div><div><label>Abnutzung</label><input id="wear" type="range" min="0" max="100" value="45"></div></div><label>Texturgröße / Musterlänge</label><input id="roadTexScale" type="range" min="4" max="32" step="1" value="14"><div class="muted" id="roadTexScaleValue">14 m pro Texturmuster</div><button id="regenTexture">Textur neu erzeugen</button>
 <h2>KI-Erkennung (optional)</h2><label>Eigener KI-Endpoint HTTPS</label><input id="roadAiUrl" placeholder="https://server.example/analyze-roads"><button id="runRoadAi">KI-Straßenerkennung starten</button><div class="muted" id="roadAiStatus">Nicht verbunden. Ohne Endpoint bleibt OSM-Erfassung verfügbar.</div>
 <div class="note warn">Die KI-Schnittstelle erwartet ein Backend, das Satelliten-/Orthofoto-Kacheln im ausgewählten Gebiet analysiert und GeoJSON-Straßen zurückgibt. Kein API-Schlüssel im öffentlichen Frontend speichern.</div>
 <div class="footer">Kartenkacheln: OpenStreetMap Deutschland (mit OSM-Fallback). Straßendaten: © OpenStreetMap contributors.</div>
@@ -203,11 +203,32 @@ function drawRoads(){roadLayers.clearLayers();roads.forEach(r=>{const line=L.pol
 $('clearRoads').onclick=()=>{roads=[];drawRoads();status('Straßenliste geleert.')};
 $('searchPlace').onclick=async()=>{let q=$('placeInput').value.trim();if(!q)return;status('Suche Ort …');try{let r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q='+encodeURIComponent(q));let a=await r.json();if(!a.length)throw Error('Kein Treffer');map.setView([+a[0].lat,+a[0].lon],16);status('Karte zentriert: '+a[0].display_name)}catch(e){status('Ortssuche fehlgeschlagen: '+e.message)}};
 function localXY(lat,lon,o){let rad=Math.PI/180;return[(lon-o.lng)*111320*Math.cos(o.lat*rad),(lat-o.lat)*110540]}
+function smoothRoadPoints(points){
+ const amount=Math.max(0,Math.min(1,(Number($('roadSmooth')?.value)||0)/100));
+ if(amount<.01||points.length<3)return points;
+ // Chaikin corner cutting, blended with original coordinates to retain road shape.
+ let out=points.map(p=>[p[0],p[1]]);
+ const cut=.08+amount*.17,iterations=amount>.65?2:1;
+ for(let pass=0;pass<iterations;pass++){
+  const next=[out[0]];
+  for(let i=1;i<out.length;i++){
+   const a=out[i-1],b=out[i];
+   next.push([a[0]*(1-cut)+b[0]*cut,a[1]*(1-cut)+b[1]*cut]);
+   next.push([a[0]*cut+b[0]*(1-cut),a[1]*cut+b[1]*(1-cut)]);
+  }
+  next.push(out[out.length-1]);out=next;
+ }
+ return out;
+}
+$('roadSmooth').oninput=()=>{
+ $('roadSmoothValue').textContent=$('roadSmooth').value+' % · Vorschau aktiv';
+ if(threeReady&&roads.length)renderRoad3D();
+};
 function buildTexturedOBJ(){
  const origin=area?area.getCenter():map.getCenter(),verts=[],uvs=[],faces=[];
  let vertexOffset=0,uvOffset=0;
  roads.forEach((road,ri)=>{
-  const pts=road.points.map(p=>localXY(p[0],p[1],origin));
+  const pts=smoothRoadPoints(road.points).map(p=>localXY(p[0],p[1],origin));
   if(pts.length<2)return;
   const left=[],right=[],leftUV=[],rightUV=[];let distance=0;
   const width=(Number(road.width)||Number($('roadWidth').value)||5.5);
@@ -257,7 +278,7 @@ function renderRoad3D(){
  const mat=new THREE.MeshStandardMaterial({map:roadTexture,color:0xffffff,roughness:1,metalness:0,side:THREE.DoubleSide});
  let minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
  roads.forEach(r=>{
-  const pts=r.points.map(p=>localXY(p[0],p[1],origin));if(pts.length<2)return;
+  const pts=smoothRoadPoints(r.points).map(p=>localXY(p[0],p[1],origin));if(pts.length<2)return;
   const positions=[],uvs=[],indices=[];let distance=0;
   for(let i=0;i<pts.length;i++){
    const prev=pts[Math.max(0,i-1)],next=pts[Math.min(pts.length-1,i+1)],dx=next[0]-prev[0],dz=next[1]-prev[1],len=Math.hypot(dx,dz)||1,nx=-dz/len,nz=dx/len,w=(Number(r.width)||5.5)/2;
@@ -268,7 +289,7 @@ function renderRoad3D(){
    if(i>0){const k=i*2;indices.push(k-2,k-1,k,k-1,k+1,k)}
   }
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));g.setIndex(indices);g.computeVertexNormals();
-  const mesh=new THREE.Mesh(g,mat);mesh.receiveShadow=true;roadGroup3d.add(mesh);
+  const roadMat=mat.clone();roadMat.polygonOffset=true;roadMat.polygonOffsetFactor=-1;roadMat.polygonOffsetUnits=-1;const mesh=new THREE.Mesh(g,roadMat);mesh.receiveShadow=true;mesh.renderOrder=roadGroup3d.children.length+1;roadGroup3d.add(mesh);
  });
  if(roads.length&&Number.isFinite(minX)){target3d.set((minX+maxX)/2,0,-(minZ+maxZ)/2);distance3d=Math.max(20,Math.max(maxX-minX,maxZ-minZ)*1.3);updateCamera3D()}
  $('view3dStatus').textContent=roads.length?roads.length+' Straßenabschnitte · PSX-Textur aktiv':'Noch keine Straßen geladen';
