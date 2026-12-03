@@ -144,15 +144,43 @@ input,select,textarea{background:#050914!important;color:#f2f5ff!important;borde
 @media(max-width:480px){header{padding:12px!important}.logo{font-size:9px!important}main{padding:0 8px 26px!important}#home{margin:22px auto 0!important;padding:18px!important}h1{font-size:12px!important}button,.file,.home-link{font-size:7px!important;padding:10px 8px!important}.panel{padding:12px!important}}
 </style>
 </head><body>
-<header><div class="logo">PSX <span>GENERATION</span> / STUDIO</div><a id="homeBtn" class="home-link" href="#home">⌂ Start</a></header>
+
+<div id="welcomeDialog" class="welcome-overlay" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
+ <div class="welcome-window">
+  <div class="welcome-top"><span>PSX GENERATION</span><span class="welcome-lights">● ● ●</span></div>
+  <div class="welcome-content">
+   <div class="welcome-mark">PSX</div>
+   <div class="welcome-kicker">WELCOME / SYSTEM START</div>
+   <h1 id="welcomeTitle">Willkommen bei PSX Generation</h1>
+   <p>Dein Werkzeug zum Erstellen von Straßen und einfachen 3D-Umgebungen im Stil klassischer PlayStation-Spiele.</p>
+   <p>Markiere ein Gebiet auf der Karte, importiere die Straßen und erzeuge daraus 3D-Fahrbahnen. Anschließend kannst du Gelände, Wälder und Gebäude ergänzen und dein Straßenmodell exportieren.</p>
+   <div class="welcome-meta"><span>VERSION <b>ALPHA 1.0</b></span><span>ÄNDERUNGEN <b>#78</b></span></div>
+   <button id="welcomeContinue" class="welcome-button">OK / WEITER <span>▶</span></button>
+   <div class="welcome-foot">EARLY ACCESS · EXPERIMENTAL SOFTWARE</div>
+  </div>
+ </div>
+</div>
+<style id="welcome-screen-style">
+.welcome-overlay{display:none;position:fixed;inset:0;z-index:5000;background:rgba(0,0,0,.86);backdrop-filter:blur(7px);align-items:center;justify-content:center;padding:18px}
+.welcome-overlay.visible{display:flex}
+.welcome-window{width:min(100%,560px);background:linear-gradient(145deg,#111d34,#050811 78%);border:2px solid #536b94;box-shadow:0 0 0 5px #000,0 20px 70px #000;padding:0;color:#f2f5ff}
+.welcome-top{display:flex;justify-content:space-between;align-items:center;padding:11px 14px;background:#05070d;border-bottom:3px solid transparent;border-image:linear-gradient(90deg,#ed3348,#f4d34e,#45bd72,#3987e8) 1;font:9px 'Press Start 2P',monospace}
+.welcome-lights{color:#f4d34e;letter-spacing:4px}
+.welcome-content{padding:clamp(20px,5vw,34px)}
+.welcome-mark{font:clamp(40px,12vw,66px) 'Press Start 2P',monospace;letter-spacing:-7px;color:#fff;text-shadow:4px 4px #3987e8,-3px -2px #ed3348;margin:2px 0 18px}
+.welcome-kicker{font:8px 'Press Start 2P',monospace;color:#f4d34e;letter-spacing:1px;margin-bottom:16px}
+.welcome-content h1{font:clamp(13px,3vw,17px)/1.8 'Press Start 2P',monospace;color:#fff;margin:0 0 16px}
+.welcome-content p{font:21px/1.2 'VT323',monospace;color:#b8c5dc;margin:10px 0}
+.welcome-meta{display:flex;gap:12px;flex-wrap:wrap;margin:23px 0;padding:13px 0;border-top:1px solid #34496d;border-bottom:1px solid #34496d;font:8px 'Press Start 2P',monospace;color:#92a6c8}
+.welcome-meta b{display:block;color:#f4d34e;font-size:10px;margin-top:9px}
+.welcome-button{width:100%;display:flex;justify-content:space-between;align-items:center;background:#f4d34e!important;color:#080b12!important;border:2px solid #fff0a8!important;padding:15px 16px!important;font:10px 'Press Start 2P',monospace!important;box-shadow:4px 4px 0 #000!important}
+.welcome-button span{font-size:14px}
+.welcome-foot{text-align:center;color:#7185a6;font:7px 'Press Start 2P',monospace;margin-top:17px}
+@media(max-width:480px){.welcome-overlay{padding:12px}.welcome-content{padding:20px}.welcome-content p{font-size:19px}.welcome-meta{font-size:7px}}
+</style>
+\n<header><div class="logo">PSX <span>GENERATION</span> / STUDIO</div><a id="homeBtn" class="home-link" href="#home">⌂ Start</a></header>
 <main>
-<section id="home" class="panel"><h1>Was möchtest du erstellen?</h1><p>Wähle einen Arbeitsbereich. Beide Module sind auf PS1-/PSX-Umgebungen ausgelegt.</p>
-<div class="cards">
-<a class="choice" id="openRoad" href="#roadApp" style="text-decoration:none;color:inherit"><span class="ico">🛰️</span><strong>Straßengenerator</strong><span class="muted">Straßenkarte · Gebiet grün markieren · Straßen erfassen · automatisches 3D-Modell und OBJ-Export</span></a>
-<a class="choice" id="openPhoto" href="#photoApp" style="text-decoration:none;color:inherit"><span class="ico">📷</span><strong>3D-Fotogenerator</strong><span class="muted">Mehrere Fotos einer Strecke hochladen · Aufnahmeabstand festlegen · Rekonstruktion starten</span></a>
-</div><div class="note">Startgebiet: Katzenelnbogen, Rheinland-Pfalz. Du kannst im Straßengenerator jederzeit andere Orte suchen.</div>
-</section>
-<section id="roadApp" class="hidden"><div class="layout"><section class="panel"><h1>Straßengenerator</h1><p>Auf dem Handy: Tippe auf „Bereich auswählen“, dann auf zwei gegenüberliegende Ecken der Karte. Auf dem PC kannst du das Rechteck ziehen.</p>
+<section id="roadApp"><div class="layout"><section class="panel"><h1>Straßengenerator</h1><p>Auf dem Handy: Tippe auf „Bereich auswählen“, dann auf zwei gegenüberliegende Ecken der Karte. Auf dem PC kannst du das Rechteck ziehen.</p>
 <div class="toolbar"><button id="areaMode" class="active">▧ Rechteck</button><button id="polygonMode">⬡ Freiform</button><button id="finishPolygon" class="hidden">Freiform bestätigen</button><button id="detectRoads" class="primary">Straßen generieren</button><button id="clearRoads">Straßen löschen</button><button id="searchPlace">Ort suchen</button></div>
 <div class="mapbox"><div id="map"></div></div>
 <h2>3D-Ansicht der Straßen</h2>
@@ -191,11 +219,6 @@ input,select,textarea{background:#050914!important;color:#f2f5ff!important;borde
 <div class="note warn">Die KI-Schnittstelle erwartet ein Backend, das Satelliten-/Orthofoto-Kacheln im ausgewählten Gebiet analysiert und GeoJSON-Straßen zurückgibt. Kein API-Schlüssel im öffentlichen Frontend speichern.</div>
 <div class="footer">Kartenkacheln: OpenStreetMap Deutschland (mit OSM-Fallback). Straßendaten: © OpenStreetMap contributors.</div>
 </aside></div></section>
-<section id="photoApp" class="hidden"><div class="panel"><h1>3D-Fotogenerator</h1><p>Lade überlappende Fotos derselben Straße in Geh-Reihenfolge hoch. Je mehr gemeinsame Bildbereiche, desto besser kann ein Photogrammetrie-Dienst sie zuordnen.</p>
-<div class="layout"><section><label class="file">＋ Fotos der Strecke auswählen <input id="photoFiles" type="file" accept="image/*" multiple></label><div id="photoGallery" class="thumbs"></div><div class="toolbar"><button id="clearPhotos">Fotos entfernen</button><button id="moveUp">Ausgewähltes Foto ↑</button><button id="moveDown">Ausgewähltes Foto ↓</button></div>
-<div class="note">Tipp: möglichst gleichmäßige Gehschritte, starke Überlappung zwischen Bildern, ruhige Kamera und viele sichtbare Details. Fotos in der Reihenfolge des Weges sortieren.</div></section>
-<aside><h2>Aufnahmeparameter</h2><div class="grid"><div><label>Gehstrecke (Meter)</label><input id="walkDistance" type="number" value="10" min="0.5" step=".5"></div><div><label>Kamera-Höhe (m)</label><input id="cameraHeight" type="number" value="1.6" min=".5" step=".1"></div></div><label>Rekonstruktions-Endpoint HTTPS</label><input id="photoEndpoint" placeholder="https://server.example/reconstruct"><button id="reconstruct" class="primary">3D-Rekonstruktion starten</button><div class="stat" id="photoStatus">Noch keine Rekonstruktion gestartet.</div><div class="note warn">Die Rekonstruktion benötigt einen separaten Photogrammetrie-Server (z. B. COLMAP/OpenMVG plus Mesh-Texturierung). Diese GitHub-Pages-App kann den Rechenjob anstoßen und das Ergebnis herunterladen, rechnet aber nicht selbst photogrammetrisch.</div></aside></div>
-</div></section>
 </main>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
@@ -1070,13 +1093,15 @@ updateTexture();
 renderRoadTileLibrary();
 renderBuildingTiles();
 initRoad3D();
-let photos=[];
-$('photoFiles').onchange=e=>{photos.push(...[...e.target.files].filter(f=>f.type.startsWith('image/')));renderPhotos();e.target.value=''};
-let selectedPhoto=0;
-function renderPhotos(){let g=$('photoGallery');g.innerHTML='';photos.forEach((f,i)=>{let d=document.createElement('div');d.className='thumb';d.style.outline=i===selectedPhoto?'2px solid #baff45':'none';let im=document.createElement('img');im.src=URL.createObjectURL(f);let sm=document.createElement('small');sm.textContent=(i+1)+'. '+f.name;d.append(im,sm);d.onclick=()=>{selectedPhoto=i;renderPhotos()};g.append(d)});}
-$('clearPhotos').onclick=()=>{photos=[];renderPhotos();$('photoStatus').textContent='Fotos entfernt.'};
-$('moveUp').onclick=()=>{if(selectedPhoto>0){[photos[selectedPhoto-1],photos[selectedPhoto]]=[photos[selectedPhoto],photos[selectedPhoto-1]];selectedPhoto--;renderPhotos()}};
-$('moveDown').onclick=()=>{if(selectedPhoto<photos.length-1){[photos[selectedPhoto+1],photos[selectedPhoto]]=[photos[selectedPhoto],photos[selectedPhoto+1]];selectedPhoto++;renderPhotos()}};
-$('reconstruct').onclick=async()=>{let endpoint=$('photoEndpoint').value.trim();if(!photos.length)return alert('Bitte zuerst mehrere Fotos auswählen.');if(!endpoint)return alert('Für echte 3D-Rekonstruktion brauchst du einen Photogrammetrie-Endpoint.');if(!endpoint.startsWith('https://'))return alert('Nur HTTPS-Endpoints erlaubt.');let fd=new FormData();photos.forEach((f,i)=>fd.append('images',f,(String(i+1).padStart(3,'0')+'_'+f.name)));fd.append('walk_distance_m',$('walkDistance').value);fd.append('camera_height_m',$('cameraHeight').value);fd.append('sequence','ordered');fd.append('output','glb');$('photoStatus').textContent='Fotos werden an den Rekonstruktionsserver gesendet …';try{let r=await fetch(endpoint,{method:'POST',body:fd});if(!r.ok)throw Error('HTTP '+r.status);let blob=await r.blob();let name=(r.headers.get('Content-Disposition')||'').match(/filename="?([^"]+)/i)?.[1]||'psx_reconstruction.glb';download(name,blob,r.headers.get('Content-Type')||'model/gltf-binary');$('photoStatus').textContent='Rekonstruktion zurückgegeben. Datei wurde heruntergeladen.'}catch(e){$('photoStatus').textContent='Rekonstruktion fehlgeschlagen: '+e.message+' — Server/Format prüfen.'}};
-show('home');
+// Willkommen-Dialog nur beim ersten Besuch dieses Browsers.
+const welcomeDialog=document.getElementById('welcomeDialog');
+const welcomeKey='psx-generation-welcome-alpha-1';
+if(!localStorage.getItem(welcomeKey)){
+ welcomeDialog.classList.add('visible');
+}
+document.getElementById('welcomeContinue').addEventListener('click',()=>{
+ localStorage.setItem(welcomeKey,'1');
+ welcomeDialog.classList.remove('visible');
+});
+
 </script></body></html>
