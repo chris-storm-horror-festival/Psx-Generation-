@@ -98,6 +98,51 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--ps-blue);outline
 }
 </style>
 
+
+<!-- PSX UI refresh v2: strong layout override -->
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<style id="psx-layout-v2">
+:root{--bg:#030408!important;--panel:#090d18!important;--line:#35496b!important;--txt:#f2f5ff!important;--muted:#a5b2ca!important;--lime:#f3d34a!important}
+*{box-sizing:border-box}
+body{background:#030408!important;background-image:radial-gradient(ellipse at 50% -10%,#1a2a4b 0%,#080d19 42%,#020306 78%)!important;color:#f2f5ff!important;font-family:'VT323',monospace!important;font-size:20px!important}
+header{position:sticky;top:0;z-index:1000;background:rgba(3,4,8,.97)!important;padding:13px 18px!important;border-bottom:4px solid transparent!important;border-image:linear-gradient(90deg,#ed3348 0 25%,#f4d34e 25% 50%,#45bd72 50% 75%,#3987e8 75%) 1!important;box-shadow:0 7px 25px #000!important}
+.logo{font-family:'Press Start 2P',monospace!important;font-size:11px!important;letter-spacing:-1px!important;color:#fff!important}
+.logo span{background:linear-gradient(90deg,#ed3348,#f4d34e,#45bd72,#3987e8)!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important}
+main{max-width:1480px!important;margin:22px auto!important;padding:0 16px 48px!important}
+.panel{background:linear-gradient(145deg,#101a2d,#070b14 72%)!important;border:1px solid #3c5278!important;border-radius:3px!important;padding:18px!important;box-shadow:5px 5px 0 #000!important}
+#home{max-width:1040px;margin:6vh auto 0!important;padding:28px!important;border-top:4px solid #f3d34a!important}
+h1,h2,h3,.choice strong,.viewer-label,.building-progress-head{font-family:'Press Start 2P',monospace!important;text-transform:uppercase!important;letter-spacing:-.7px!important}
+h1{font-size:clamp(14px,2vw,20px)!important;line-height:1.8!important;color:#fff!important}
+h2{font-size:10px!important;line-height:1.9!important;color:#f3d34a!important;margin:24px 0 12px!important}
+h3{font-size:10px!important;line-height:1.9!important;color:#eaf1ff!important}
+p,.muted,label,.note,.stat,.footer,.pill{font-family:'VT323',monospace!important;font-size:21px!important;line-height:1.18!important;color:#aebbd2!important}
+.cards{gap:16px!important;margin-top:26px!important}
+.choice{min-height:220px!important;padding:22px!important;border-radius:3px!important;border:1px solid #536c98!important;background:linear-gradient(135deg,#192947,#080d18 76%)!important;box-shadow:5px 5px 0 #000,inset 0 0 0 2px #ffffff08!important}
+.choice strong{font-size:12px!important;line-height:2!important;color:#fff!important}
+.choice .ico{font-size:34px!important}
+.choice:hover{border-color:#f3d34a!important;transform:translate(-2px,-2px)!important}
+button,.file,.home-link{background:#17243d!important;color:#eef3ff!important;border:1px solid #526b94!important;border-radius:2px!important;font-family:'Press Start 2P',monospace!important;font-size:8px!important;line-height:1.8!important;padding:11px 13px!important;box-shadow:3px 3px 0 #000,inset 1px 1px 0 #ffffff17!important;text-transform:uppercase!important}
+button.primary,button.active,.toolbar #areaMode.active{background:#f3d34a!important;border-color:#ffe98b!important;color:#111!important}
+button:hover,.file:hover,.home-link:hover{background:#253d66!important;border-color:#79a7f4!important}
+button.primary:hover,button.active:hover{background:#ffe47a!important}
+.toolbar{gap:9px!important;margin:14px 0!important}
+.toolbar button{min-height:44px!important}
+.mapbox,.viewer3d{border:2px solid #526b94!important;border-radius:3px!important;box-shadow:5px 5px 0 #000!important;background:#050914!important}
+.viewer3d{background-image:linear-gradient(45deg,#111d34 1px,transparent 1px),linear-gradient(-45deg,#111d34 1px,transparent 1px)!important;background-size:18px 18px!important}
+.viewer-label{background:#03050bee!important;color:#f3d34a!important;border:1px solid #526b94!important;border-radius:0!important}
+input,select,textarea{background:#050914!important;color:#f2f5ff!important;border:1px solid #425a80!important;border-radius:2px!important;font:20px 'VT323',monospace!important}
+.stat,.road-filter-panel,.building-beta,.building-progress,.road-tile,.building-tile,.note{background:#080e1a!important;border:1px solid #34496d!important;border-radius:2px!important;box-shadow:3px 3px 0 #000!important}
+.note{border-left:4px solid #45bd72!important}
+.warn{border-left-color:#ed3348!important}
+.pill{background:#192947!important;border:1px solid #405b83!important;border-radius:2px!important}
+.building-progress-track,.building-progress-track>div{border-radius:0!important}
+.building-progress-track>div{background:linear-gradient(90deg,#ed3348,#f4d34e,#45bd72,#3987e8)!important}
+.leaflet-control-layers,.leaflet-bar a{border-radius:0!important}
+@media(max-width:900px){main{margin:12px auto!important;padding:0 10px 30px!important}.panel{padding:14px!important}.cards{grid-template-columns:1fr!important}.choice{min-height:150px!important}.toolbar button{font-size:7px!important;flex:1 1 calc(50% - 8px)!important}#areaMode,#polygonMode,#detectRoads{flex-basis:100%!important}.mapbox{height:48vh!important;min-height:300px!important}.viewer3d{height:42vh!important;min-height:280px!important}}
+@media(max-width:480px){header{padding:12px!important}.logo{font-size:9px!important}main{padding:0 8px 26px!important}#home{margin:22px auto 0!important;padding:18px!important}h1{font-size:12px!important}button,.file,.home-link{font-size:7px!important;padding:10px 8px!important}.panel{padding:12px!important}}
+</style>
 </head><body>
 <header><div class="logo">PSX <span>GENERATION</span> / STUDIO</div><a id="homeBtn" class="home-link" href="#home">⌂ Start</a></header>
 <main>
