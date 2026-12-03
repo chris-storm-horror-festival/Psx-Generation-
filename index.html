@@ -154,7 +154,7 @@ input,select,textarea{background:#050914!important;color:#f2f5ff!important;borde
    <h1 id="welcomeTitle">Willkommen bei PSX Generation</h1>
    <p>Dein Werkzeug zum Erstellen von Straßen und einfachen 3D-Umgebungen im Stil klassischer PlayStation-Spiele.</p>
    <p>Markiere ein Gebiet auf der Karte, importiere die Straßen und erzeuge daraus 3D-Fahrbahnen. Anschließend kannst du Gelände, Wälder und Gebäude ergänzen und dein Straßenmodell exportieren.</p>
-   <div class="welcome-meta"><span>VERSION <b>ALPHA 1.0</b></span><span>ÄNDERUNGEN <b>#78</b></span></div>
+   <div class="welcome-meta"><span>VERSION <b>ALPHA 1.0</b></span><span>ÄNDERUNGEN <b>#79</b></span></div>
    <button id="welcomeContinue" class="welcome-button">OK / WEITER <span>▶</span></button>
    <div class="welcome-foot">EARLY ACCESS · EXPERIMENTAL SOFTWARE</div>
   </div>
@@ -214,7 +214,7 @@ input,select,textarea{background:#050914!important;color:#f2f5ff!important;borde
 <label><input type="checkbox" id="filterFoot"> Fußwege / Radwege / Treppen</label>
 </div><div class="muted">Filter gelten für 3D-Vorschau und Export. Nach einer Änderung werden die geladenen Straßen neu aufgebaut.</div></div>
 <div class="grid"><div><label>PSX-Detail</label><select id="detail"><option value="low">PS1 niedrig</option><option value="mid" selected>PS1 mittel</option><option value="high">PS1 hoch</option></select></div><div><label>Oberfläche</label><select id="surface"><option value="asphalt">Deutscher Asphalt</option><option value="patch">Reparierter Asphalt</option><option value="concrete">Betonplatten</option><option value="cobble">Kopfsteinpflaster</option></select></div></div>
-<h2>Kurven & Straßenqualität</h2><label>Kurvenglättung</label><input id="roadSmooth" type="range" min="0" max="100" step="5" value="35"><div class="muted" id="roadSmoothValue">35 % · Vorschau aktiv</div><div class="note">Glättet harte Knicke in den importierten Linien. Die Vorschau im 3D-Viewer und der spätere Export verwenden dieselbe Einstellung.</div><h2>Straßenmodell-Bibliothek · 8 PSX-Tiles</h2><div id="roadTileLibrary" class="road-tile-library"></div><div class="note">Gerade, Kurven, T-, X-, Y-Kreuzung, Einmündung und Endstück.</div><h2>PSX-Textur</h2><canvas id="texPreview" width="128" height="128"></canvas><div class="grid"><div><label>Auflösung</label><select id="texSize"><option>32</option><option selected>64</option><option>128</option><option>256</option></select></div><div><label>Abnutzung</label><input id="wear" type="range" min="0" max="100" value="45"></div></div><label>Texturgröße / Musterlänge</label><input id="roadTexScale" type="range" min="4" max="32" step="1" value="14"><div class="muted" id="roadTexScaleValue">14 m pro Texturmuster</div><button id="regenTexture">Textur neu erzeugen</button>
+<h2>Kurven & Straßenqualität</h2><label>Kurvenglättung</label><input id="roadSmooth" type="range" min="0" max="100" step="5" value="35"><div class="muted" id="roadSmoothValue">35 % · Vorschau aktiv</div><div class="note">Glättet harte Knicke in den importierten Linien. Die Vorschau im 3D-Viewer und der spätere Export verwenden dieselbe Einstellung.</div><h2>Straßenmodell-Bibliothek · 8 PSX-Tiles</h2><div id="roadTileLibrary" class="road-tile-library"></div><div class="note">Gerade, Kurven, T-, X-, Y-Kreuzung, Einmündung und Endstück.</div><h2>Road-Asset · Asphaltmaterial</h2><p class="muted">Material aus Road (normal).glb · road_texture_top_down.webp</p><canvas id="texPreview" width="512" height="256"></canvas><div class="grid"><div><label>Texturauflösung</label><select id="texSize"><option>128</option><option>256</option><option selected>512</option><option>1024</option></select></div><div><label>Abnutzung</label><input id="wear" type="range" min="0" max="100" value="45"></div></div><label>Texturgröße / Musterlänge</label><input id="roadTexScale" type="range" min="4" max="32" step="1" value="14"><div class="muted" id="roadTexScaleValue">14 m pro Texturmuster</div><button id="regenTexture">Textur neu erzeugen</button>
 <h2>KI-Erkennung (optional)</h2><label>Eigener KI-Endpoint HTTPS</label><input id="roadAiUrl" placeholder="https://server.example/analyze-roads"><button id="runRoadAi">KI-Straßenerkennung starten</button><div class="muted" id="roadAiStatus">Nicht verbunden. Ohne Endpoint bleibt OSM-Erfassung verfügbar.</div>
 <div class="note warn">Die KI-Schnittstelle erwartet ein Backend, das Satelliten-/Orthofoto-Kacheln im ausgewählten Gebiet analysiert und GeoJSON-Straßen zurückgibt. Kein API-Schlüssel im öffentlichen Frontend speichern.</div>
 <div class="footer">Kartenkacheln: OpenStreetMap Deutschland (mit OSM-Fallback). Straßendaten: © OpenStreetMap contributors.</div>
@@ -551,7 +551,7 @@ function buildRoundaboutMesh(road,origin,material){
   const outer=[p[0]+nx*half,-(p[1])+nz*half],inner=[p[0]-nx*half,-(p[1])-nz*half];
   if(i>0){const prev=localXY(ring[i-1][0],ring[i-1][1],origin);distance+=Math.hypot(p[0]-prev[0],p[1]-prev[1])}
   positions.push(outer[0],.085+terrainHeightAt(ring[i][0],ring[i][1]),outer[1],inner[0],.085+terrainHeightAt(ring[i][0],ring[i][1]),inner[1]);
-  uvs.push(0,distance/Math.max(4,Number($('roadTexScale').value)||14),1,distance/Math.max(4,Number($('roadTexScale').value)||14));
+  uvs.push(distance/Math.max(4,Number($('roadTexScale').value)||14),0.017,distance/Math.max(4,Number($('roadTexScale').value)||14),0.983);
   const next=(i+1)%ring.length,a=i*2,b=a+1,d=next*2,e=d+1;indices.push(a,b,d,b,e,d);
  }
  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));geo.setIndex(indices);geo.computeVertexNormals();
@@ -615,8 +615,8 @@ function buildTexturedOBJ(){
   for(let i=0;i<pts.length;i++){
    const off=roadRibbonOffset(pts,i,half),p=pts[i];
    if(i>0)distance+=Math.hypot(p[0]-pts[i-1][0],p[1]-pts[i-1][1]);
-   left.push(vertex(p[0]+off[0],.08,p[1]+off[1],0,distance/texLength));
-   right.push(vertex(p[0]-off[0],.08,p[1]-off[1],1,distance/texLength));
+   left.push(vertex(p[0]+off[0],.08,p[1]+off[1],distance/texLength,0.017));
+   right.push(vertex(p[0]-off[0],.08,p[1]-off[1],distance/texLength,0.983));
    if(i>0){const a=left[i-1],b=right[i-1],d=left[i],e=right[i];faces.push([a,b,d],[b,e,d])}
   }
  });
@@ -714,7 +714,7 @@ function renderRoad3D(){
    const off=roadRibbonOffset(pts,i,half);
    if(i>0)distance+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);
    const p=pts[i],geo=smoothGeo[i],y=.08+terrainHeightAt(geo[0],geo[1]),v=distance/texLength;
-   positions.push(p[0]+off[0],y,-(p[1]+off[1]),p[0]-off[0],y,-(p[1]-off[1]));uvs.push(0,v,1,v);
+   positions.push(p[0]+off[0],y,-(p[1]+off[1]),p[0]-off[0],y,-(p[1]-off[1]));uvs.push(v,0.017,v,0.983);
    if(i>0){const k=i*2;indices.push(k-2,k-1,k,k-1,k+1,k)}
   }
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));g.setIndex(indices);g.computeVertexNormals();
@@ -1066,9 +1066,16 @@ $('exportJson').onclick=()=>{let data={format:'PSX Generation Studio',version:'0
 function makeRoadTile(type,size=128){const c=document.createElement('canvas');c.width=c.height=size;const g=c.getContext('2d'),n=size;let seed=type.split('').reduce((a,ch)=>a+ch.charCodeAt(0),1729);const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};g.fillStyle='#34383a';g.fillRect(0,0,n,n);for(let i=0;i<n*n*.3;i++){let v=35+Math.floor(rnd()*35);g.fillStyle='rgba('+v+','+v+','+v+','+(.12+rnd()*.22)+')';g.fillRect(rnd()*n,rnd()*n,1+rnd()*2,1+rnd()*2)}g.strokeStyle='#e7e7e2';g.lineWidth=3.2;const dash=(x1,y1,x2,y2)=>{let dx=x2-x1,dy=y2-y1,len=Math.hypot(dx,dy),count=Math.max(1,Math.floor(len/24));for(let i=0;i<count;i+=2){g.beginPath();g.moveTo(x1+dx*i/count,y1+dy*i/count);g.lineTo(x1+dx*Math.min(1,(i+1)/count),y1+dy*Math.min(1,(i+1)/count));g.stroke()}};if(['straight','curveL','curveR','end'].includes(type)){g.beginPath();g.moveTo(n*.12,0);g.lineTo(n*.12,n);g.moveTo(n*.88,0);g.lineTo(n*.88,n);g.stroke()}if(type==='straight')dash(n/2,0,n/2,n);if(type==='curveL'||type==='curveR'){let d=type==='curveL'?1:-1;g.beginPath();g.moveTo(n*.5,0);g.bezierCurveTo(n*.5,n*.48,n*(.5+d*.38),n*.5,n*(.5+d*.38),n);g.stroke();dash(n*.5,0,n*(.5+d*.38),n)}if(['tee','cross','y','branch'].includes(type)){g.beginPath();if(type==='tee'){g.moveTo(n*.12,n*.22);g.lineTo(n*.88,n*.22);g.moveTo(n*.5,n*.22);g.lineTo(n*.5,n)}else if(type==='cross'){g.moveTo(n*.12,n*.5);g.lineTo(n*.88,n*.5);g.moveTo(n*.5,n*.12);g.lineTo(n*.5,n*.88)}else{g.moveTo(n*.5,n);g.lineTo(n*.5,n*.52);g.lineTo(n*.2,n*.15);g.moveTo(n*.5,n*.52);g.lineTo(n*.82,n*.15)}g.stroke()}if(type==='end')g.fillRect(n*.12,n*.88,n*.76,3);return c}
 function renderRoadTileLibrary(){const host=$('roadTileLibrary');if(!host)return;const items=[['straight','Gerade'],['curveL','Kurve L'],['curveR','Kurve R'],['tee','T-Kreuzung'],['cross','X-Kreuzung'],['y','Y-Kreuzung'],['branch','Einmündung'],['end','Endstück']];host.innerHTML='';items.forEach(([type,label])=>{const w=document.createElement('div');w.className='road-tile';const c=document.createElement('canvas');c.width=c.height=96;c.getContext('2d').drawImage(makeRoadTile(type,96),0,0);const l=document.createElement('small');l.textContent=label;w.append(c,l);host.append(w)})}
 function classifyRoadNetwork(){const nodes=new Map();roads.forEach(r=>(r.points||[]).forEach((p,i)=>{const k=Number(p[0]).toFixed(6)+','+Number(p[1]).toFixed(6);if(!nodes.has(k))nodes.set(k,[]);for(const j of [i-1,i+1])if(j>=0&&j<r.points.length){const q=r.points[j],dx=(q[1]-p[1])*111320*Math.cos(p[0]*Math.PI/180),dy=(q[0]-p[0])*110540,l=Math.hypot(dx,dy)||1;nodes.get(k).push([dx/l,dy/l])}}));return [...nodes.values()].map(a=>{const u=[];a.forEach(v=>{if(!u.some(w=>v[0]*w[0]+v[1]*w[1]>.985))u.push(v)});return u.length>=4?'X-Kreuzung':u.length===3?'T/Y-Kreuzung':null}).filter(Boolean)}
+let roadAssetImage=null;
 function makeTexture(noMarkings=false){
- const n=Math.max(64,Number($('texSize').value)||256),canvas=document.createElement('canvas');canvas.width=canvas.height=n;
+ const n=Math.max(128,Number($('texSize').value)||512),canvas=document.createElement('canvas');
  const g=canvas.getContext('2d'),surface=$('surface').value;
+ if(!noMarkings&&surface==='asphalt'&&roadAssetImage){
+  canvas.width=n;canvas.height=Math.round(n*roadAssetImage.naturalHeight/roadAssetImage.naturalWidth);
+  g.drawImage(roadAssetImage,0,0,canvas.width,canvas.height);
+  return canvas;
+ }
+ canvas.width=canvas.height=n;
  const base=surface==='concrete'?'#777875':surface==='cobble'?'#68645c':'#34383a';
  g.fillStyle=base;g.fillRect(0,0,n,n);
  // Subtle, repeatable PSX asphalt grain only; no random patches or broken streaks.
@@ -1085,6 +1092,10 @@ function makeTexture(noMarkings=false){
  return canvas;
 }
 function updateTexture(){let c=makeTexture(),p=$('texPreview');p.width=c.width;p.height=c.height;p.getContext('2d').drawImage(c,0,0);if(threeReady&&roads.length)renderRoad3D();return c}
+const roadAssetLoader=new Image();
+roadAssetLoader.onload=()=>{roadAssetImage=roadAssetLoader;updateTexture();if(threeReady&&roads.length)renderRoad3D();};
+roadAssetLoader.onerror=()=>{console.warn('Road-Textur konnte nicht geladen werden; prozedurales Ersatzmaterial bleibt aktiv.')};
+roadAssetLoader.src='road_texture_top_down.webp?v=79';
 function refreshRoadPreview(){if(threeReady&&roads.length)renderRoad3D()}
 ['surface','texSize','wear','roadWidth'].forEach(id=>{const el=$(id);if(el){el.addEventListener('input',()=>{if(id==='roadWidth')roads.forEach(r=>{if(!r.widthSource||r.widthSource==='manual')r.width=Number(el.value)});updateTexture()});el.addEventListener('change',updateTexture)}});
 $('regenTexture').onclick=updateTexture;$('roadTexScale').oninput=()=>{$('roadTexScaleValue').textContent=$('roadTexScale').value+' m pro Texturmuster';if(threeReady&&roads.length)renderRoad3D()};$('texturePng').onclick=()=>updateTexture().toBlob(b=>{let u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download='psx_german_road_texture.png';a.click();URL.revokeObjectURL(u)});
