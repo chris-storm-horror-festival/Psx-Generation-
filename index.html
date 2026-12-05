@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PSX Generation — Studio</title>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PSX 1 Assets Generator (by Kristijan.s) — Road Generator V2</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
 <style>
 
@@ -147,16 +147,24 @@ input,select,textarea{background:#050914!important;color:#f2f5ff!important;borde
 
 <div id="welcomeDialog" class="welcome-overlay" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
  <div class="welcome-window">
-  <div class="welcome-top"><span>PSX GENERATION</span><span class="welcome-lights">● ● ●</span></div>
+  <div class="welcome-top"><span>PSX 1 ASSETS · ROAD GENERATOR V2</span><span class="welcome-lights">● ● ●</span></div>
   <div class="welcome-content">
    <div class="welcome-mark">PSX</div>
-   <div class="welcome-kicker">WELCOME / SYSTEM START</div>
-   <h1 id="welcomeTitle">Willkommen bei PSX Generation</h1>
-   <p>Dein Werkzeug zum Erstellen von Straßen und einfachen 3D-Umgebungen im Stil klassischer PlayStation-Spiele.</p>
-   <p>Markiere ein Gebiet auf der Karte, importiere die Straßen und erzeuge daraus 3D-Fahrbahnen. Anschließend kannst du Gelände, Wälder und Gebäude ergänzen und dein Straßenmodell exportieren.</p>
-   <div class="welcome-meta"><span>VERSION <b>ALPHA 1.0</b></span><span>ÄNDERUNGEN <b>#79</b></span></div>
-   <button id="welcomeContinue" class="welcome-button">OK / WEITER <span>▶</span></button>
-   <div class="welcome-foot">EARLY ACCESS · EXPERIMENTAL SOFTWARE</div>
+   <div class="welcome-kicker">WELCOME / ROAD TOOL V2</div>
+   <h1 id="welcomeTitle">Willkommen im PSX 1 Assets Generator!</h1>
+   <p>Du nutzt den Road Generator V2 – ein Werkzeug im PSX 1 Assets Generator von Kristijan.s, um Straßen und einfache Umgebungen im Stil klassischer PlayStation-Spiele zu erstellen.</p>
+   <p>Markiere ein Gebiet auf der Karte, lade Straßendaten aus OpenStreetMap und erzeuge daraus 3D-Fahrbahnen. Ergänze Terrain, Wälder und Gebäude und exportiere dein Straßenmodell als OBJ/JSON sowie passende PSX-Texturen. Die optionale KI-Straßenerkennung benötigt einen eigenen HTTPS-Endpunkt.</p>
+   <div class="welcome-meta"><span>TOOL <b>ROAD V2</b></span><span>CREATOR <b>KRISTIJAN.S</b></span></div>
+   <button id="welcomeCreditsToggle" class="welcome-button" type="button" style="margin-bottom:9px;background:#17243d!important;color:#eef3ff!important;border-color:#536b94!important">CREDITS ANZEIGEN <span>＋</span></button>
+   <div id="welcomeCredits" style="display:none;margin:0 0 12px;padding:12px;background:#070d18;border:1px solid #34496d">
+    <div style="font:8px 'Press Start 2P',monospace;color:#f4d34e;margin-bottom:8px">CREDITS / DEVELOPMENT</div>
+    <p>Konzept, Design & Entwicklung: <b>Kristijan.s</b></p>
+    <p>Kartendaten: © OpenStreetMap contributors</p>
+    <p>Satellitenbilder: Esri World Imagery</p>
+    <p>Libraries: Leaflet, Leaflet.draw, Three.js, JSZip</p>
+   </div>
+   <button id="welcomeContinue" class="welcome-button">START / WEITER <span>▶</span></button>
+   <div class="welcome-foot">PSX 1 ASSETS GENERATOR · BY KRISTIJAN.S · EARLY ACCESS</div>
   </div>
  </div>
 </div>
@@ -178,7 +186,7 @@ input,select,textarea{background:#050914!important;color:#f2f5ff!important;borde
 .welcome-foot{text-align:center;color:#7185a6;font:7px 'Press Start 2P',monospace;margin-top:17px}
 @media(max-width:480px){.welcome-overlay{padding:12px}.welcome-content{padding:20px}.welcome-content p{font-size:19px}.welcome-meta{font-size:7px}}
 </style>
-\n<header><div class="logo">PSX <span>GENERATION</span> / STUDIO</div><a id="homeBtn" class="home-link" href="#home">⌂ Start</a></header>
+\n<header><div class="logo">PSX <span>1 ASSETS</span> / ROAD V2</div><a id="homeBtn" class="home-link" href="https://chris-storm-horror-festival.github.io/PRE-RENDER-LEVEL-GENERATOR/">⌂ ASSETS HUB</a></header>
 <main>
 <section id="roadApp"><div class="layout"><section class="panel"><h1>Straßengenerator</h1><p>Auf dem Handy: Tippe auf „Bereich auswählen“, dann auf zwei gegenüberliegende Ecken der Karte. Auf dem PC kannst du das Rechteck ziehen.</p>
 <div class="toolbar"><button id="areaMode" class="active">▧ Rechteck</button><button id="polygonMode">⬡ Freiform</button><button id="finishPolygon" class="hidden">Freiform bestätigen</button><button id="detectRoads" class="primary">Straßen generieren</button><button id="clearRoads">Straßen löschen</button><button id="searchPlace">Ort suchen</button></div>
@@ -1106,10 +1114,16 @@ renderBuildingTiles();
 initRoad3D();
 // Willkommen-Dialog nur beim ersten Besuch dieses Browsers.
 const welcomeDialog=document.getElementById('welcomeDialog');
-const welcomeKey='psx-generation-welcome-alpha-1';
+const welcomeKey='psx1-assets-road-generator-v2-welcome';
 if(!localStorage.getItem(welcomeKey)){
  welcomeDialog.classList.add('visible');
 }
+document.getElementById('welcomeCreditsToggle').addEventListener('click',()=>{
+ const box=document.getElementById('welcomeCredits');
+ const opening=box.style.display==='none';
+ box.style.display=opening?'block':'none';
+ document.getElementById('welcomeCreditsToggle').innerHTML=opening?'CREDITS AUSBLENDEN <span>−</span>':'CREDITS ANZEIGEN <span>＋</span>';
+});
 document.getElementById('welcomeContinue').addEventListener('click',()=>{
  localStorage.setItem(welcomeKey,'1');
  welcomeDialog.classList.remove('visible');
