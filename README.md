@@ -1,11 +1,15 @@
-# PSX Generation Studio v0.5
+# PSX 1 Assets Generator (by Kristijan.s) — Road Generator V2
 
-A static browser-based tool for building PSX-style roads and reconstructing environments from photo sequences.
+A PSX-style browser tool inside the PSX 1 Assets Generator suite. Build roads, preview 3D surfaces, add terrain/forest/building elements, and export game-ready road assets.
 
 ## Start
-Open the GitHub Pages site and choose one of two modules:
+Open Road Generator V2: https://chris-storm-horror-festival.github.io/Psx-Generation-/
+
+Return to the PSX 1 Assets Generator hub: https://chris-storm-horror-festival.github.io/PRE-RENDER-LEVEL-GENERATOR/
+
+The road workspace includes:
 - **Straßengenerator:** satellite map centered on Katzenelnbogen, select a rectangular area, load road geometries from OpenStreetMap/Overpass, preview them and export OBJ/JSON. Generate a procedural low-resolution German-road-style texture as PNG.
-- **3D-Fotogenerator:** upload multiple ordered, overlapping photos, specify walk distance and camera height, then send them to a configured photogrammetry endpoint and download the returned model.
+
 
 ## Road data and AI
 The built-in road import uses OpenStreetMap's Overpass API. This is a practical, immediately usable vector-data fallback; it is **not AI image recognition** and only finds roads mapped in OSM.
@@ -22,7 +26,7 @@ The photo module sends a multipart/form-data POST to the configured HTTPS endpoi
 - `sequence=ordered`
 - `output=glb`
 
-The endpoint should return a downloadable GLB or OBJ binary/file response. A suitable backend can use COLMAP/OpenMVG for camera pose estimation and dense reconstruction, then mesh cleanup and texture baking. The static GitHub Pages frontend does not itself run photogrammetry or host an AI model.
+The endpoint should return a downloadable GLB or OBJ binary/file response. A suitable backend can use COLMAP/OpenMVG for camera pose estimation and dense reconstruction, then mesh cleanup and texture baking. The static GitHub Pages frontend does not itself run photogrammetry or host an AI model. The Road Generator V2 main workflow is OSM vector import and local browser-side 3D generation.
 
 ## Exports and textures
 - OBJ road mesh in local meter coordinates around the selected area center
@@ -32,3 +36,10 @@ The endpoint should return a downloadable GLB or OBJ binary/file response. A sui
 
 ## Imagery and legal use
 Satellite basemap: Esri World Imagery with attribution. Road vectors: © OpenStreetMap contributors. Respect provider terms, attribution, rate limits and licenses. Do not scrape Google Street View/Maps. Upload only photos you own or are permitted to process. Photos are sent to the configured photogrammetry endpoint only when the user explicitly starts reconstruction.
+
+
+## Credits
+- Concept, design and development: Kristijan.s
+- Road data: © OpenStreetMap contributors
+- Satellite imagery: Esri World Imagery (with provider attribution)
+- Browser libraries: Leaflet, Leaflet.draw, Three.js and JSZip
