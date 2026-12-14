@@ -113,7 +113,7 @@ let neckTimer=0;function queueNeckBridge(){clearTimeout(neckTimer);neckTimer=set
  disposeRoot(neckRoot);const info=$('neckInfo');if(!assets.body||!assets.head||!$('neckBridge').checked){info.textContent='Halsübergang deaktiviert.';return}
  const F=fitState,U=F.unit,C=F.neck,manual=new THREE.Color($('neckColor').value),collar=F.collar,lower=[];
  if(collar){
-  const ring=collar.ring.slice().sort((a,b)=>Math.atan2(a[2]-C.z,a[0]-C.x)-Math.atan2(b[2]-C.z,b[0]-C.x));
+  const ring=collar.ring.slice();let area=0;for(let i=0;i<ring.length;i++){const a=ring[i],b=ring[(i+1)%ring.length];area+=(a[0]-C.x)*(b[2]-C.z)-(b[0]-C.x)*(a[2]-C.z)}if(area<0)ring.reverse();
   for(let i=0;i<ring.length;i++){const a=ring[i],b=ring[(i+1)%ring.length],steps=Math.max(1,Math.ceil(24/ring.length));for(let j=0;j<steps;j++){const t=j/steps,v=a.map((x,k)=>x+(b[k]-x)*t);lower.push(new THREE.Vector3(C.x+(v[0]-C.x)*p.collarX,v[1],C.z+(v[2]-C.z)*p.collarZ))}}
  }else{
   const rx=THREE.MathUtils.clamp(F.headWidth*F.scale*.66,U*.032,U*.095)*p.collarX,rz=THREE.MathUtils.clamp(F.headDepth*F.scale*.70,U*.028,U*.09)*p.collarZ;
